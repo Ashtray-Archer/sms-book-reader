@@ -1,19 +1,28 @@
 package remote
 
 import (
+	"fmt"
 	"strings"
 	"unicode"
 )
 
-func (d *document) place(book *Book, p span) string {
+func (d *document) reference(book *Book, p span) string {
 	on := d.onPage(p)
 	where := book.Title + " / " + on[0].section
-	if len(on) == 1 && on[0].study != nil {
-		where += ", vv. " + on[0].study.verses
+	if first, last := on[0].study, on[len(on)-1].study; first != nil && last != nil {
+		where += fmt.Sprintf(", vv. %d-%d", first.firstVerse, last.lastVerse)
+		if p.Start > on[0].Start || p.End < on[len(on)-1].End {
+			where += " (fragment)"
+		}
 	}
 	if book.Edition != "" {
 		where += " (" + book.Edition + ")"
 	}
+	return where
+}
+
+func (d *document) place(book *Book, p span) string {
+	where := d.reference(book, p)
 	// An incipit distinguishes two places in the same chapter.
 	words := strings.Fields(d.body[p.Start:p.End])
 	if len(words) > 9 {
@@ -23,7 +32,7 @@ func (d *document) place(book *Book, p span) string {
 }
 
 type gloss struct {
-	verses  string // empty for general vocabulary
+	verse   int // first verse of the alignment, zero for general vocabulary
 	word    string
 	aliases string
 	answer  string
@@ -32,19 +41,19 @@ type gloss struct {
 // A gloss can only answer a question if its word occurs on the current page.
 // Spellings without accents are accepted from a phone keypad.
 var glossary = []gloss{
-	{"1-3", "obscura", "oscura oscuridad", "«Obscura» es una grafía de «oscura». Dante escribe «selva oscura». Aranda conserva la imagen del bosque."},
-	{"1-3", "viaje", "camino cammin diritta", "Aranda usa «viaje» para el curso de la vida y «camino recto» para «diritta via», la senda de la que Dante se apartó."},
-	{"1-3", "selva", "forest wood bosque", "«Selva» es el bosque en el que Dante se encuentra perdido. Aranda conserva la palabra del italiano."},
-	{"4-9", "espesa", "espeso densa", "«Espesa» describe una selva tan densa que cuesta atravesarla."},
-	{"4-9", "pavor", "miedo", "«Pavor» es un miedo intenso. Aquí regresa cuando Dante recuerda la selva."},
-	{"13-18", "cima", "spalle hombros", "Dante escribe «spalle», hombros. Donde el monte italiano tiene cuerpo, Aranda hace que Dante vea su «cima»."},
-	{"19-21", "angustia", "pieta piedad", "Aranda traduce «pieta» por «angustia» para expresar el sufrimiento de la noche que acaba de pasar."},
-	{"22-27", "piélago", "pelago mar", "«Piélago» es el mar abierto. El náufrago ya está en la orilla cuando se vuelve para mirarlo."},
-	{"22-27", "playa", "orilla riva", "Aquí «playa» es la orilla a la que llega el náufrago. El italiano dice «riva»."},
-	{"28-30", "solitaria playa", "playa piaggia ladera", "Dante escribe «piaggia diserta». Aquí es la ladera por la que sube. «Playa» arrastra la imagen del náufrago de la frase anterior."},
-	{"", "ox-hides", "ox hide hides", "Ox-hides are the skins of cattle. They are one of the goods traded through Sulaco."},
-	{"", "galleons", "galleon", "A galleon is a large sailing ship. Conrad pictures these heavy vessels waiting for enough wind to move."},
-	{"", "daisy-chain", "daisy daisies", "A daisy-chain is a string of flowers linked by their stems. Alice is wondering whether to get up and pick them."},
+	{1, "obscura", "oscura oscuridad", "«Obscura» es una grafía de «oscura». Dante escribe «selva oscura». Aranda conserva la imagen del bosque."},
+	{1, "viaje", "camino cammin diritta", "Aranda usa «viaje» para el curso de la vida y «camino recto» para «diritta via», la senda de la que Dante se apartó."},
+	{1, "selva", "forest wood bosque", "«Selva» es el bosque en el que Dante se encuentra perdido. Aranda conserva la palabra del italiano."},
+	{4, "espesa", "espeso densa", "«Espesa» describe una selva tan densa que cuesta atravesarla."},
+	{4, "pavor", "miedo", "«Pavor» es un miedo intenso. Aquí regresa cuando Dante recuerda la selva."},
+	{13, "cima", "spalle hombros", "Dante escribe «spalle», hombros. Donde el monte italiano tiene cuerpo, Aranda hace que Dante vea su «cima»."},
+	{19, "angustia", "pieta piedad", "Aranda traduce «pieta» por «angustia» para expresar el sufrimiento de la noche que acaba de pasar."},
+	{22, "piélago", "pelago mar", "«Piélago» es el mar abierto. El náufrago ya está en la orilla cuando se vuelve para mirarlo."},
+	{22, "playa", "orilla riva", "En el símil del náufrago, «playa» es la orilla a la que llega. El italiano dice «riva»."},
+	{28, "solitaria playa", "playa piaggia ladera", "Dante escribe «piaggia diserta». Aquí es la ladera por la que sube. «Playa» prolonga la imagen del náufrago de la frase anterior."},
+	{0, "ox-hides", "ox hide hides", "Ox-hides are the skins of cattle. They are one of the goods traded through Sulaco."},
+	{0, "galleons", "galleon", "A galleon is a large sailing ship. Conrad pictures these heavy vessels waiting for enough wind to move."},
+	{0, "daisy-chain", "daisy daisies", "A daisy-chain is a string of flowers linked by their stems. Alice is wondering whether to get up and pick them."},
 }
 
 func searchable(s string) string {
@@ -69,38 +78,56 @@ func searchable(s string) string {
 	return " " + strings.Join(strings.Fields(s), " ") + " "
 }
 
-func (d *document) studyReply(p span, act action, query string) string {
+func (d *document) versions(book *Book, p span, act action) string {
+	if book.Format != "aranda-infierno" {
+		return "The shelf has one edition of " + book.Title + "."
+	}
+	units := d.onPage(p)
+	if p.Start != units[0].Start || p.End != units[len(units)-1].End {
+		return "This saved passage covers part of an alignment. You can look up a complete range by verse in canto I."
+	}
+	var original, working []string
+	for _, u := range units {
+		if u.study == nil {
+			return "No aligned Italian for this passage. The aligned text covers Infierno I, vv. 1–30."
+		}
+		original = append(original, u.study.italian)
+		if u.study.working != "" {
+			working = append(working, u.study.working)
+		}
+	}
+	italianText := strings.Join(original, "\n\n")
+	if act == italian {
+		return italianText
+	}
+	workingText := "Versión de trabajo\n" + strings.Join(working, " ")
+	if act == workingVersion {
+		if len(working) != len(units) {
+			return "The working Spanish covers Infierno I, vv. 13–30."
+		}
+		return workingText
+	}
+	reply := d.reference(book, p) + "\n\nItaliano\n" + italianText + "\n\nAranda y Sanjuán\n" + d.body[p.Start:p.End]
+	if len(working) == len(units) {
+		reply += "\n\n" + workingText
+	}
+	return reply
+}
+
+func (d *document) studyReply(book *Book, p span, act action, query string) string {
+	if act != annotation {
+		return d.versions(book, p, act)
+	}
 	units := d.onPage(p)
 	var answers []string
-	if act == italian || act == workingVersion {
-		for _, u := range units {
-			if act == workingVersion {
-				if u.study == nil || u.study.working == "" {
-					return "The working Spanish covers Infierno I, vv. 13-30. 00 rereads this passage. 0 continues."
-				}
-				answers = append(answers, u.study.working)
-			} else {
-				if u.study == nil {
-					return "No aligned Italian for this passage. 00 rereads it. 0 continues."
-				}
-				answers = append(answers, u.study.italian)
-			}
-		}
-		reply := strings.Join(answers, "\n\n")
-		if act == workingVersion {
-			return "Versión de trabajo\n" + reply
-		}
-		return reply
-	}
-
 	page := d.body[p.Start:p.End]
 	words, asked := searchable(page), searchable(query)
 	var glosses []string
 	for _, g := range glossary {
-		if g.verses != "" {
+		if g.verse != 0 {
 			matched := false
 			for _, u := range units {
-				if u.study != nil && u.study.verses == g.verses {
+				if u.study != nil && u.study.firstVerse == g.verse && strings.Contains(searchable(d.body[max(p.Start, u.Start):min(p.End, u.End)]), searchable(g.word)) {
 					matched = true
 					break
 				}
@@ -112,16 +139,14 @@ func (d *document) studyReply(p span, act action, query string) string {
 		if !strings.Contains(words, searchable(g.word)) {
 			continue
 		}
-		if query == "" {
+		if query == "" || strings.Contains(asked, searchable(g.word)) {
 			glosses = append(glosses, g.answer)
 			continue
 		}
-		if strings.Contains(asked, searchable(g.word)) {
-			return g.answer
-		}
 		for _, alias := range strings.Fields(g.aliases) {
 			if strings.Contains(asked, searchable(alias)) {
-				return g.answer
+				glosses = append(glosses, g.answer)
+				break
 			}
 		}
 	}
@@ -149,7 +174,7 @@ func (d *document) studyReply(p span, act action, query string) string {
 		answers = glosses
 	}
 	if len(answers) == 0 {
-		return "No reading note for that here. 00 rereads this passage. 0 continues."
+		return "No reading note for that here. You can keep reading whenever you’re ready."
 	}
 	return strings.Join(answers, "\n\n")
 }

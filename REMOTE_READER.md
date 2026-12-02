@@ -1,45 +1,47 @@
 # Reading by text
 
-Send `hi` for the shelf. Reply with the number of a book and its first passage comes back immediately. If you already have a bookmark in that book, the reply is the passage you last saw. On a later visit, `0` continues your active book from the first unread word.
+Say `read Infierno` or `quiero leer el libro 2`. The reply is the opening in Aranda y Sanjuán’s Spanish, or the passage you last read in that book. Say `siguiente` or `keep reading` for the next passage. Returning later with `pick up where I left off` rereads your saved passage. Each book keeps its own place. `What books are available?` opens the optional shelf.
 
 | Text | Reply |
 | --- | --- |
-| `0`, `next`, `siguiente` | The next passage |
-| `00`, `again` | The passage you just read |
-| `B` | The preceding passage |
-| `#` | The numbered shelf. Each book keeps its own place. |
-| `*` or a question such as `piélago?` | A reading note, a word on this page, or a footnote from the edition, when available |
-| `IT` | The Italian for this passage of *Infierno*, with its verse breaks |
-| `OTRA` | The working Spanish translation for this passage, when the Dante project has one |
-| `WHERE` | The chapter or canto and the opening words of your passage |
-| `LONGER`, `SHORTER` | A longer or shorter turn, starting with the next unread words |
-| `?` | The controls for the active book |
+| `keep reading`, `siguiente`, `0` | The next reading passage |
+| `read that again`, `otra vez`, `00` | The passage in view |
+| `show me the previous passage`, `back`, `B` | Go back in the reading sequence. `Next` then replays the exact passage you saw. |
+| `show me canto I, verses 13–30` | Look up a cited passage while keeping your reading place. |
+| `pick up where I left off` | Return to the saved reading passage after a lookup or an interruption. `Next` goes directly to the next reading passage. |
+| `what does piélago mean?`, `playa?` | Vocabulary or an edition note when one is available for the passage in view. |
+| `compare translations`, `en paralelo` | Italian and historical Spanish, followed by the working Spanish when available for the whole passage. |
+| `and in Italian?`, `IT` | Just the Italian, with verse breaks. `OTRA` shows the working Spanish. |
+| `reading notes`, `*` | Commentary or edition footnotes for the passage in view. |
+| `where` | The chapter or canto and the opening words of the passage in view. |
+| `longer`, `shorter` | Change the next turn’s length, starting at the first unread words. |
+| `what books are available?`, `#` | The shelf. The old numeric shelf shortcuts still work. |
 
-A question, a comparison, and a visit to the shelf all leave your place intact. Silence pauses the reading indefinitely. Selecting a title by name and the earlier conversational commands also work.
+A cited lookup becomes the passage in view. Questions, comparisons and rereads refer to that passage until you return to reading. `Back` during a lookup returns directly to the reading passage. Silence keeps your place. The personal label `libro 2` means *Infierno*. Bare digits still refer to the numbered shelf.
 
 ## A turn in *Infierno*
 
-`3`
+`Quiero leer el Infierno`
 
 > A la mitad del viaje de nuestra vida me encontré en una selva obscura, por haberme apartado del camino recto.
 
-`IT`
+`¿Y en italiano?`
 
 > Nel mezzo del cammin di nostra vita\
 > mi ritrovai per una selva oscura,\
 > ché la diritta via era smarrita.
 
-`0`
+`Siguiente`
 
 > ¡Ah! Cuán penoso me sería decir lo salvaje, áspera y espesa que era esta selva, cuyo recuerdo renueva mi pavor, pavor tan amargo, que la muerte no lo es tanto. Pero antes de hablar del bien que allí encontré, revelaré las demás cosas que he visto.
 
-The default Spanish text is Manuel Aranda y Sanjuán’s whole *Infierno*. Its numbered edition notes are available where their markers occur. The Italian comparisons and reading notes cover canto I, verses 1–30. The project’s working Spanish covers verses 13–30. The Spanish prose and Italian tercets are paired by meaning. For example, on verses 28–30 the question `playa?` brings up *piaggia diserta* and the reason the reader’s working version says *ladera*. Questions use the material associated with the displayed passage. The service says when an answer is unavailable. [Edition, Italian, working translations and reading notes](https://github.com/walnut-burgundy/mi-Dante/tree/40a1a17e9ad358d44300c0f4ebdb8e43444017e4)
+The default Spanish text is Manuel Aranda y Sanjuán’s whole *Infierno*. Its numbered edition notes are available where their markers occur. You can look up the start of any canto. Verse lookup, Italian alignment and original-text comparisons cover canto I, verses 1–30. The working Spanish covers verses 13–30. A requested verse range may expand to keep a complete Spanish sentence, and the citation reflects the range you receive. For example, looking up verses 21–22 returns verses 19–27. Asking `playa?` over verses 13–30 brings up both *riva* (the shore) and *piaggia diserta* (the hillside). [Edition, Italian, working translations and reading notes](https://github.com/walnut-burgundy/mi-Dante/tree/40a1a17e9ad358d44300c0f4ebdb8e43444017e4)
 
-Prose turns at sentence ends where possible. A very long sentence can break at a clause or a word. Verse retains its line breaks. The ordinary passage reply contains the literature alone. Length is measured per reading turn. A carrier may use multiple SMS segments for a turn.
+An ordinary reading turn contains only the literature. Prose turns at sentence or paragraph boundaries. Verse retains its line breaks. A complete sentence or stanza can run past the preferred length. Each reading turn is one logical reply, even if a carrier would use several SMS segments for it.
 
 ## Try a conversation
 
-From a checkout with Go 1.23 or later, run `go run ./cmd/remote-reader`. This opens the shelf or your most recent passage. Type replies as you would on the phone. Return alone means next in the terminal. `quit` or end of input closes it.
+From a checkout with Go 1.23 or later, run `go run ./cmd/remote-reader`. This invites you to choose a title or reopens your latest reading passage. Type replies as you would on the phone. Return alone means next in the terminal. `quit` or end of input closes it.
 
 For a separate test reader, use `go run ./cmd/remote-reader chat example`. The single-message interface is `go run ./cmd/remote-reader message example '0'`. Both use the same handler and bookmarks as HTTP. The default state directory is `~/.local/state/sms-book-reader/remote`. Set `SMS_READER_HOME` to choose its parent.
 
@@ -51,8 +53,8 @@ The first selection downloads the pinned edition over HTTPS. The reader verifies
 
 A live phone number still needs a carrier adapter for authenticated inbound messages, outbound delivery, SMS segmentation and delivery receipts. The integration endpoint returns the proposed response to its caller. The reader runs one process per state directory. It saves each sender’s state in a private file by atomic replacement and remembers the last 32 inbound IDs for retries. A retry of an identical message ID and body returns the original response. A carrier adapter needs a durable outbox to recover a failed outbound send after a bookmark has been stored.
 
-Bookmarks identify the displayed byte range in the normalized, pinned edition. On first opening a book from the previous remote reader, its 240-character page index is converted back to the words it displayed. The next turn continues at the first unread word, even if the old boundary fell inside a sentence. The earlier fixture-based jog keeps its own state.
+Bookmarks and cited lookups identify byte ranges in the normalized, pinned edition. A 240-character bookmark from the earlier remote reader still identifies the words it displayed. The next turn continues at the first unread word, even if the old boundary fell inside a sentence. Bookmarks that already store byte ranges keep their ranges. The earlier fixture-based jog keeps its own state.
 
 ## Verification
 
-`go test -race ./...` exercises keypad conversations, reading boundaries, both Spanish versions, Italian, footnotes, interruption and resumption, migration, switching books, retries, source verification and the HTTP endpoint. `go vet ./...` checks the packages. To download and verify all three complete pinned sources, run `SMS_READER_LIVE=1 go test -run TestLivePinnedBooks -v ./internal/remote`.
+`go test -race ./...` exercises keypad and conversational input, whole reading units, cited lookups, exact back/forward replay, the translation layers, footnotes, restart, migration, retries and HTTP ingress. `go vet ./...` checks the packages. `SMS_READER_LIVE=1 go test -run TestLive -v ./internal/remote` verifies the three complete book sources plus the aligned Italian and working Spanish against the pinned reading project.

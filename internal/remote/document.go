@@ -14,6 +14,7 @@ type unit struct {
 	span
 	section    string
 	standalone bool // a stanza or an explicitly aligned study passage
+	joinsNext  bool // an alignment boundary inside a complete prose sentence
 	study      *comparison
 }
 
@@ -40,22 +41,40 @@ func (d *document) next(after int, size pace) (span, bool) {
 		return span{}, false
 	}
 	first := d.units[i]
-	page := span{max(first.Start, after), first.End}
+	last := d.completeThrough(i)
+	page := span{max(first.Start, after), d.units[last].End}
 	target := 180
 	if size == long {
 		target = 480
 	}
-	for j := i + 1; size != short && j < len(d.units); j++ {
+	for j := last + 1; size != short && j < len(d.units); {
 		next := d.units[j]
-		if next.section != first.section || (first.study == nil) != (next.study == nil) || utf8.RuneCountInString(d.body[page.Start:next.End]) > target {
+		last = d.completeThrough(j)
+		end := d.units[last].End
+		if next.section != first.section || (first.study == nil) != (next.study == nil) || utf8.RuneCountInString(d.body[page.Start:end]) > target {
 			break
 		}
 		if size == usual && (first.standalone || next.standalone || strings.Contains(d.body[page.End:next.Start], "\n\n")) {
 			break
 		}
-		page.End = next.End
+		page.End = end
+		j = last + 1
 	}
 	return page, true
+}
+
+func (d *document) completeThrough(i int) int {
+	for d.units[i].joinsNext {
+		i++
+	}
+	return i
+}
+
+func (d *document) completeFrom(i int) int {
+	for i > 0 && d.units[i-1].joinsNext {
+		i--
+	}
+	return i
 }
 
 func (d *document) before(at int) (span, bool) {
@@ -63,8 +82,7 @@ func (d *document) before(at int) (span, bool) {
 	if i < 0 {
 		return span{}, false
 	}
-	u := d.units[i]
-	return span{u.Start, min(at, u.End)}, true
+	return span{d.units[d.completeFrom(i)].Start, min(at, d.units[i].End)}, true
 }
 
 func (d *document) valid(p span) bool {
@@ -190,7 +208,7 @@ func parseDocument(raw []byte, book *Book) (*document, error) {
 					return nil, errors.New("Infierno opening differs from the aligned edition")
 				}
 				from := len(paragraph) - len(rest)
-				units = append(units, unit{span: span{from, from + len(c.spanish)}, standalone: true, study: c})
+				units = append(units, unit{span: span{from, from + len(c.spanish)}, standalone: true, joinsNext: c.joinsNext, study: c})
 				rest = strings.TrimLeft(rest[len(c.spanish):], " ")
 			}
 			units = append(units, literaryUnits(rest, len(paragraph)-len(rest), false)...)
@@ -242,11 +260,12 @@ func gutenbergLines(lines []string) ([]string, error) {
 	return nil, errors.New("source lacks complete Gutenberg boundaries")
 }
 
-// Prose turns at a sentence end. An unusually long sentence can turn at a
-// clause; whitespace is the last resort. Keep closing quotation marks with
-// their sentence and keep verse line breaks inside a stanza.
+// A complete sentence or stanza can exceed the preferred reading length.
+// Keep closing quotation marks and verse line breaks with their passage.
 func literaryUnits(text string, offset int, verse bool) []unit {
-	const ceiling = 360
+	if verse {
+		return []unit{{span: span{offset, offset + len(text)}, standalone: true}}
+	}
 	var units []unit
 	for len(text) != 0 {
 		start := len(text) - len(strings.TrimLeftFunc(text, unicode.IsSpace))
@@ -254,40 +273,14 @@ func literaryUnits(text string, offset int, verse bool) []unit {
 		if len(text) == 0 {
 			break
 		}
-		count, end, lastSpace, lastClause, lastLine := 0, 0, 0, 0, 0
+		end := len(text)
 		for i, r := range text {
-			if count == ceiling {
-				for _, cut := range []int{lastLine, lastClause, lastSpace, i} {
-					if cut > 0 {
-						end = cut
-						break
-					}
-				}
+			if unicode.IsSpace(r) && endsSentence(text[:i]) {
+				end = i
 				break
 			}
-			count++
-			if unicode.IsSpace(r) {
-				lastSpace = i
-				if r == '\n' {
-					lastLine = i
-				}
-				if !verse {
-					word := text[:i]
-					if endsSentence(word) {
-						end = i
-						break
-					}
-					switch word[len(word)-1] {
-					case ',', ';', ':':
-						lastClause = i
-					}
-				}
-			}
 		}
-		if end == 0 {
-			end = len(text)
-		}
-		units = append(units, unit{span: span{offset, offset + end}, standalone: verse})
+		units = append(units, unit{span: span{offset, offset + end}})
 		text, offset = text[end:], offset+end
 	}
 	return units

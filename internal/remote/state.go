@@ -35,9 +35,11 @@ type span struct {
 }
 
 type bookmark struct {
-	Source string `json:"source"`
-	Page   span   `json:"page"`
-	Trail  []span `json:"trail,omitempty"`
+	Source  string `json:"source"`
+	Page    span   `json:"page"`
+	Trail   []span `json:"trail,omitempty"`
+	Ahead   []span `json:"ahead,omitempty"`
+	Preview *span  `json:"preview,omitempty"` // a cited lookup, separate from the reading place
 }
 
 type Store struct {

@@ -5,16 +5,95 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/isomorphisms/sms-book-reader/internal/sms"
 )
+
+func TestCitedDetourSurvivesRestart(t *testing.T) {
+	r, src, _ := testService(t)
+	defer src.Close()
+	say := func(body string) string { return send(t, r, "reader", "", body) }
+	first := say("Quiero leer el libro 2")
+	if !strings.HasPrefix(first, "A la mitad") {
+		t.Fatal(first)
+	}
+	second := say("Siguiente")
+	where := say("where")
+	const request = "Could you show me canto I, verses 13–30?"
+	look := send(t, r, "reader", "lookup", request)
+	title, spanish, ok := strings.Cut(look, "\n\n")
+	if !ok || !strings.Contains(title, "vv. 13-30") || !strings.HasPrefix(spanish, "Pero al llegar") || !strings.HasSuffix(spanish, "estuviera más bajo.") || utf8.RuneCountInString(spanish) <= 240 {
+		t.Fatal(look)
+	}
+	if got := say("¿Qué significa playa?"); !strings.Contains(got, "orilla") || !strings.Contains(got, "ladera") {
+		t.Fatal(got)
+	}
+	if got := say("canto II"); !strings.HasPrefix(got, "Infierno / Canto 2 (") {
+		t.Fatal(got)
+	}
+	if got := send(t, r, "reader", "lookup", request); got != look || !strings.Contains(say("where"), "Canto 2") {
+		t.Fatal("retry changed the active lookup")
+	}
+	if got := say("canto I, verses 28–33"); !strings.Contains(got, "1–30") || !strings.Contains(say("where"), "Canto 2") {
+		t.Fatal(got)
+	}
+	if got := say(request); got != look {
+		t.Fatal("citation did not resolve to the same passage")
+	}
+	src.Close()
+	r = &Service{Catalog: r.Catalog, Texts: &Texts{CacheDir: r.Store.Dir}, Store: r.Store}
+	comparison := say("Could you compare the translations?")
+	if !strings.Contains(comparison, "\n\nAranda y Sanjuán\n"+spanish+"\n\nVersión de trabajo\n") ||
+		!strings.Contains(comparison, "\n\nItaliano\nMa poi ch’i’ fui") || !strings.Contains(comparison, "ladera desierta") {
+		t.Fatal(comparison)
+	}
+	if say("read that again") != spanish || say("Pick up where I left off") != second || say("where") != where {
+		t.Fatal("study detour changed the reading place")
+	}
+	say(request)
+	if got := say("Keep reading"); !strings.HasPrefix(got, "No sé decir fijamente") {
+		t.Fatal("continuation followed the lookup instead of the bookmark", got)
+	}
+	if got := say("canto i, vv. 21–22"); !strings.Contains(got, "vv. 19-27") || !strings.HasSuffix(got, "nunca nadie vivo.") {
+		t.Fatal(got)
+	}
+}
+
+func TestForwardRetracesActualPassageLength(t *testing.T) {
+	r, src, _ := testService(t)
+	defer src.Close()
+	say := func(body string) string { return send(t, r, "reader", "", body) }
+	first := say("Read Infierno")
+	long := say("Un poco más largo")
+	if !strings.Contains(long, "No sé decir fijamente") {
+		t.Fatal(long)
+	}
+	if say("Show me the previous passage") != first {
+		t.Fatal("back did not recover the displayed passage")
+	}
+	src.Close()
+	r = &Service{Catalog: r.Catalog, Texts: &Texts{CacheDir: r.Store.Dir}, Store: r.Store}
+	if say("next") != long || !strings.HasPrefix(say("next"), "Pero al llegar") {
+		t.Fatal("next failed to replay the same range and then continue")
+	}
+	if say("back") != long || say("back") != first {
+		t.Fatal("back history failed on the replayed range")
+	}
+	if got := say("shorter"); got == long || strings.Contains(got, "No sé decir fijamente") {
+		t.Fatal("explicitly changing length should regroup the same unread words", got)
+	}
+	if got := say("next"); !strings.HasPrefix(got, "No sé decir fijamente") {
+		t.Fatal(got)
+	}
+}
 
 func TestKeypadConversation(t *testing.T) {
 	r, server, requests := testService(t)
 	defer server.Close()
 	say := func(body string) string { return send(t, r, "reader", "", body) }
-	shelf := say("hi")
-	if !strings.Contains(shelf, "3 Infierno") || !strings.Contains(shelf, "0 next") || say("0") != shelf || requests.Load() != 0 {
+	shelf := say("#")
+	if !strings.Contains(shelf, "3 Infierno") || say("hi") != invitation || say("0") != invitation || requests.Load() != 0 {
 		t.Fatalf("fresh sender got %q with %d fetches", shelf, requests.Load())
 	}
 	first := say("3")
@@ -66,11 +145,11 @@ func TestKeypadConversation(t *testing.T) {
 		t.Fatal("back/next lost the text")
 	}
 	longPage := say("un poco más largo")
-	if !strings.HasPrefix(longPage, "Pero al llegar") || !strings.Contains(longPage, "lago de mi corazón") {
+	if !strings.HasPrefix(longPage, "Pero al llegar") || !strings.HasSuffix(longPage, "todos los senderos.") {
 		t.Fatal(longPage)
 	}
 	nextPage := say("shorter")
-	if !strings.HasPrefix(nextPage, "y del mismo modo") {
+	if !strings.HasPrefix(nextPage, "Entonces se calmó") || !strings.HasSuffix(nextPage, "nunca nadie vivo.") {
 		t.Fatal(nextPage)
 	}
 	if say("b") != longPage || say("shorter") != nextPage {
@@ -186,6 +265,10 @@ func TestTurnBoundariesAndVerse(t *testing.T) {
 	p, _ = doc.next(p.End, usual)
 	if doc.body[p.Start:p.End] != verse {
 		t.Fatal("stanza line breaks were folded")
+	}
+	p, _ = doc.next(p.End, short)
+	if got := doc.body[p.Start:p.End]; got != token {
+		t.Fatalf("long literary unit cut to %d bytes", len(got))
 	}
 	var parts []string
 	end := 0
