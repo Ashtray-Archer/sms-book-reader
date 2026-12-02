@@ -1,0 +1,390 @@
+module ReaderQuestions
+
+import Data.List
+import Data.List.Elem
+import Data.Text
+import Decidable.Equality
+import System
+
+-- A passage is identified relative to one edition. The spelling at an offset
+-- is checked when attaching a note. No constructor enumerates the books.
+public export
+record Edition where
+  constructor Pinned
+  work : Text
+  source_blob : Text
+  language : Text
+
+public export
+record Passage (edition : Edition) where
+  constructor Printed
+  address : Text
+  quotation : Text
+
+public export
+keys : Text → List Text
+keys text = words (pack (map separate (unpack (toLower text))))
+  where
+    separate : Char → Char
+    separate c = if elem c (unpack "?¿!.¡,;:«»“”\"") then ' ' else c
+
+public export
+word_keys : Passage ed → List Text
+word_keys p = keys (quotation p)
+
+public export
+record Note (p : Passage edition) where
+  constructor NoteAt
+  spelling : Text
+  word_position : Elem spelling (word_keys p)
+  explanation : Text
+
+public export
+record Parallel (source : Passage ed) where
+  constructor AlignedWith
+  target_edition : Edition
+  counterpart : Passage target_edition
+
+public export
+record Shown (edition : Edition) where
+  constructor Annotated
+  passage : Passage edition
+  notes : List (Note passage)
+  parallel : Maybe (Parallel passage)
+
+-- A result identifies both the source passage in the current view and the
+-- particular occurrence in that passage. There can be several of either.
+public export
+data Occurrence : {edition : Edition} → Text → List (Shown edition) → Type where
+  InPassage : {block : Shown ed} → Elem term (word_keys (passage block)) →
+              Occurrence term (block :: rest)
+  FurtherOn : Occurrence term rest → Occurrence term (other :: rest)
+
+public export
+passage_of : (shown : List (Shown ed)) → Occurrence term shown → Shown ed
+passage_of (block :: _) (InPassage _) = block
+passage_of (_ :: rest) (FurtherOn found) = passage_of rest found
+
+-- A reference like "the second one" has an antecedent only in the view
+-- that produced the choices. Opening a fresh view starts with NoMention.
+public export
+data Topic : {ed : Edition} → List (Shown ed) → Type where
+  NoMention : Topic shown
+  Mentioned : (term : Text) → Occurrence term shown →
+              List (Occurrence term shown) → Topic shown
+
+-- Every segment in the reply must have a counterpart in the requested language.
+data Coverage : {ed : Edition} → Text → List (Shown ed) → Type where
+  NoMore : Coverage lang []
+  PairHere : {block : Shown ed} → (pair : Parallel (passage block)) →
+             (0 supplied : parallel block = Just pair) →
+             (0 correct_language : language (target_edition pair) = lang) → Coverage lang rest →
+             Coverage lang (block :: rest)
+
+cover : (lang : Text) → (shown : List (Shown ed)) → Maybe (Coverage lang shown)
+cover lang [] = Just NoMore
+cover lang (block :: rest) with (parallel block) proof supplied
+  cover lang (block :: rest) | Nothing = Nothing
+  cover lang (block :: rest) | Just pair =
+    case decEq (language (target_edition pair)) lang of
+      No _ ⇒ Nothing
+      Yes correct_language ⇒ do
+        rest_covered ← cover lang rest
+        pure (PairHere pair supplied correct_language rest_covered)
+
+quotations : Coverage lang shown → List Text
+quotations NoMore = []
+quotations (PairHere pair _ _ remaining) =
+  quotation (counterpart pair) :: quotations remaining
+
+data Question : {edition : Edition} → List (Shown edition) → Type where
+  WordHere : (term : Text) → Occurrence term shown →
+             List (Occurrence term shown) → Question shown
+  WordAbsent : Text → Question shown
+  InParallel : (lang : Text) → Coverage lang (block :: rest) → Question (block :: rest)
+  MissingParallel : Text → Question shown
+  OneInParallel : (term : Text) → (pick : Occurrence term shown) →
+                  (lang : Text) → Coverage lang [passage_of shown pick] → Question shown
+  NeedOccurrence : Question shown
+
+data Context : Type where
+  Shelf : Context
+  Reading : {edition : Edition} → (bookmark : Passage edition) →
+            (in_view : List (Shown edition)) → Topic in_view → Context
+
+data Intent : Context → Type where
+  PickBook : Intent Shelf
+  ContinueFromBookmark : Intent (Reading saved shown topic)
+  Ask : Question shown → Intent (Reading saved shown topic)
+  Unrecognized : Intent context
+
+-- A study result is only constructible with the same bookmark on both sides.
+data StudyReply : {ed : Edition} → List (Shown ed) → Passage ed → Passage ed → Type where
+  Say : Text → Topic shown → StudyReply shown place place
+
+public export
+positions : (term : Text) → (tokens : List Text) → List (Elem term tokens)
+positions term [] = []
+positions term (first :: rest) =
+  let later = map There (positions term rest) in
+  case decEq term first of
+    Yes Refl ⇒ Here :: later
+    No _ ⇒ later
+
+entry_at : Number → List a → Maybe a
+entry_at _ [] = Nothing
+entry_at Z (first :: _) = Just first
+entry_at (S n) (_ :: rest) = entry_at n rest
+
+-- An editorial note with a missing word or ordinal is rejected at ingestion.
+attach : (p : Passage ed) → (word : Text) → Number → Text → Maybe (Note p)
+attach p word ordinal explanation =
+  case entry_at ordinal (positions word (word_keys p)) of
+    Nothing ⇒ Nothing
+    Just position ⇒ Just (NoteAt word position explanation)
+
+public export
+occurrences : (term : Text) → (shown : List (Shown ed)) → List (Occurrence term shown)
+occurrences term [] = []
+occurrences term (block :: rest) =
+  map InPassage (positions term (word_keys (passage block))) ++
+  map FurtherOn (occurrences term rest)
+
+question_at : (shown : List (Shown ed)) → Text → Question shown
+question_at shown term = case occurrences term shown of
+  [] ⇒ WordAbsent term
+  first :: rest ⇒ WordHere term first rest
+
+data Phrase = Forward | WordQuestion Text | ParallelIn Text | ReferIn Number Text | OtherPhrase
+
+ordinal_in_italian : Text → Phrase
+ordinal_in_italian "first" = ReferIn 0 "it"
+ordinal_in_italian "primera" = ReferIn 0 "it"
+ordinal_in_italian "second" = ReferIn 1 "it"
+ordinal_in_italian "segunda" = ReferIn 1 "it"
+ordinal_in_italian _ = OtherPhrase
+
+recognize : List Text → Phrase
+recognize ["0"] = Forward
+recognize ["next"] = Forward
+recognize ["siguiente"] = Forward
+recognize ["the", ordinal, "one", "in", "italian"] = ordinal_in_italian ordinal
+recognize ["la", ordinal, "en", "italiano"] = ordinal_in_italian ordinal
+recognize ["it"] = ParallelIn "it"
+recognize ["italiano"] = ParallelIn "it"
+recognize ["italian"] = ParallelIn "it"
+recognize ["what", "does", word, "mean"] = WordQuestion word
+recognize ["qué", "significa", word] = WordQuestion word
+recognize ["que", "significa", word] = WordQuestion word
+recognize [word] = WordQuestion word
+recognize _ = OtherPhrase
+
+parallel_at : (lang : Text) → (shown : List (Shown ed)) → Question shown
+parallel_at lang [] = MissingParallel lang
+parallel_at lang (first :: rest) = case cover lang (first :: rest) of
+  Nothing ⇒ MissingParallel lang
+  Just covered ⇒ InParallel lang covered
+
+previous_mention : (shown : List (Shown ed)) → Topic shown → Number → Text → Question shown
+previous_mention shown NoMention _ _ = NeedOccurrence
+previous_mention shown (Mentioned term first rest) ordinal lang =
+  case entry_at ordinal (first :: rest) of
+    Nothing ⇒ NeedOccurrence
+    Just pick ⇒ case cover lang [passage_of shown pick] of
+      Nothing ⇒ MissingParallel lang
+      Just covered ⇒ OneInParallel term pick lang covered
+
+resolve : (context : Context) → Text → Intent context
+resolve Shelf _ = PickBook
+resolve (Reading saved shown topic) message =
+  case recognize (keys message) of
+    Forward ⇒ ContinueFromBookmark
+    WordQuestion term ⇒ Ask (question_at shown term)
+    ParallelIn lang ⇒ Ask (parallel_at lang shown)
+    ReferIn ordinal lang ⇒ Ask (previous_mention shown topic ordinal lang)
+    OtherPhrase ⇒ Unrecognized
+
+note_at : {p : Passage ed} → {term : Text} → Elem term (word_keys p) →
+          List (Note p) → Maybe Text
+note_at _ [] = Nothing
+note_at {term} position (NoteAt other candidate explanation :: rest) =
+  case decEq term other of
+    No _ ⇒ note_at position rest
+    Yes Refl ⇒ case decEq position candidate of
+      Yes _ ⇒ Just explanation
+      No _ ⇒ note_at position rest
+
+describe : (term : Text) → (shown : List (Shown ed)) → Occurrence term shown → Text
+describe term (block :: _) (InPassage position) =
+  let meaning = case note_at {p = passage block} position (notes block) of
+                  Just explanation ⇒ explanation
+                  Nothing ⇒ "word present, no note" in
+  address (passage block) ++ " — " ++ meaning
+describe term (_ :: rest) (FurtherOn occurrence) = describe term rest occurrence
+
+study : (saved : Passage ed) → (shown : List (Shown ed)) → Topic shown →
+        Question shown → StudyReply shown saved saved
+study _ _ _ (WordAbsent term) = Say ("No occurrence of " ++ term ++ " here.") NoMention
+study _ (_ :: _) topic (InParallel lang covered) = Say (unlines (quotations covered)) topic
+study _ _ topic (MissingParallel lang) = Say ("Missing alignment for " ++ lang ++ " in this view.") topic
+study _ _ topic NeedOccurrence = Say "Which occurrence do you mean?" topic
+study _ _ topic (OneInParallel _ _ _ covered) = Say (unlines (quotations covered)) topic
+study _ shown _ (WordHere term first rest) =
+  Say (unlines (map (describe term shown) (first :: rest))) (Mentioned term first rest)
+
+-- The outgoing reading place is the output index of this actual study
+-- result. A study reply may establish a new topic for the next message.
+deliver_study : {ed : Edition} → {0 before : Passage ed} → (after : Passage ed) → (shown : List (Shown ed)) →
+                StudyReply shown before after → (Context, Text)
+deliver_study after shown (Say message topic) = (Reading after shown topic, trim message)
+
+dispatch : (context : Context) → Intent context → (Context, Text)
+dispatch Shelf PickBook = (Shelf, "Choose a book.")
+dispatch (Reading saved shown _) ContinueFromBookmark =
+  (Reading saved shown NoMention, "Continue after " ++ address saved)
+dispatch (Reading saved shown topic) (Ask question) =
+  deliver_study saved shown (study saved shown topic question)
+dispatch context Unrecognized = (context, "Which reading action did you mean?")
+
+step : Context → Text → (Context, Text)
+step context message = dispatch context (resolve context message)
+
+-- The small corpus below is a consumer of the resolver, just as a loaded book
+-- would be. The actual Spanish fragments are from Aranda y Sanjuán's Infierno.
+public export
+aranda : Edition
+aranda = Pinned "Infierno" "dbc7381127a6021f6324e8c87eb47f79f9a7faaf" "es"
+
+public export
+conrad : Edition
+conrad = Pinned "Nostromo" "aa01da0b011767f84b1f5bc3e491d8fbd7d87615" "en"
+
+public export
+reading_place : Passage ReaderQuestions.aranda
+reading_place = Printed "I.4–9" "¡Ah! Cuán penoso me sería"
+
+public export
+shore : Passage ReaderQuestions.aranda
+shore = Printed "I.22–27" "y del mismo modo que aquel que, saliendo anhelante fuera del piélago, al llegar a la playa, se vuelve hacia las ondas peligrosas y las contempla, así mi espíritu, fugitivo aún, se volvió hacia atrás para mirar el lugar de que no salió nunca nadie vivo."
+
+public export
+slope : Passage ReaderQuestions.aranda
+slope = Printed "I.28–30" "Después de haber dado algún reposo a mi fatigado cuerpo, continué subiendo por la solitaria playa, procurando afirmar siempre aquel de mis pies que estuviera más bajo."
+
+harbour : Passage ReaderQuestions.conrad
+harbour = Printed "Chapter One" "a fairly large local trade in ox-hides and indigo"
+
+dante : Edition
+dante = Pinned "Inferno" "659616b05a4d78d7362ca980e7c86b9d85949e3f" "it"
+
+public export
+shore_italian : Parallel ReaderQuestions.shore
+shore_italian = AlignedWith dante (Printed "I.22–27" "E come quei che con lena affannata,\nuscito fuor del pelago a la riva,\nsi volge a l’acqua perigliosa e guata,\n\ncosì l’animo mio, ch’ancor fuggiva,\nsi volse a retro a rimirar lo passo\nche non lasciò già mai persona viva.")
+
+slope_italian : Parallel ReaderQuestions.slope
+slope_italian = AlignedWith dante (Printed "I.28–30" "Poi ch’èi posato un poco il corpo lasso,\nripresi via per la piaggia diserta,\nsì che ’l piè fermo sempre era ’l più basso.")
+
+run_turn : Context → Text → Text
+run_turn context message = snd (step context message)
+
+exercise : List (Text, Text) → IO ()
+exercise [] = putStrLn "PASS reading-context examples"
+exercise ((actual, expected) :: rest) =
+  if actual ≟ expected then exercise rest
+  else do
+    putStrLn ("Expected " ++ expected ++ " / received " ++ actual)
+    exitFailure
+
+main : IO ()
+main = do
+  let Just shore_note = attach shore "playa" 0 "riva, the shore" | Nothing ⇒ exitFailure
+  let Just slope_note = attach slope "playa" 0 "piaggia, the slope" | Nothing ⇒ exitFailure
+  let Just hide_note = attach harbour "ox-hides" 0 "cattle skins" | Nothing ⇒ exitFailure
+  let shore_page = Annotated shore [shore_note] (Just shore_italian)
+  let slope_page = Annotated slope [slope_note] (Just slope_italian)
+  let conrad_page = Annotated harbour [hide_note] Nothing
+  let beach = Reading reading_place [shore_page] NoMention
+  let hillside = Reading reading_place [slope_page] NoMention
+  let detour = Reading reading_place [shore_page, slope_page] NoMention
+  let (discussed, both_meanings) = step detour "playa?"
+  let (after_second, second_italian) = step discussed "the second one in Italian?"
+  let (after_miss, _) = step discussed "absentword?"
+  let novel = Reading harbour [conrad_page] NoMention
+  let repeated : Passage ReaderQuestions.aranda
+      repeated = Printed "repeat fixture" "playa y playa"
+  let Just second_note = attach repeated "playa" 1 "second occurrence" | Nothing ⇒ exitFailure
+  let Nothing = attach repeated "playa" 2 "out of range" | Just _ ⇒ exitFailure
+  let Nothing = attach shore "indigo" 0 "wrong passage" | Just _ ⇒ exitFailure
+  let two = Reading reading_place [Annotated repeated [second_note] Nothing] NoMention
+  exercise [
+    (run_turn Shelf "playa?", "Choose a book."),
+    (run_turn beach "playa?", "I.22–27 — riva, the shore"),
+    (run_turn hillside "PLAYA", "I.28–30 — piaggia, the slope"),
+    (run_turn hillside "¿Qué significa playa?", "I.28–30 — piaggia, the slope"),
+    (both_meanings, "I.22–27 — riva, the shore\nI.28–30 — piaggia, the slope"),
+    (run_turn hillside "Italian?", quotation (counterpart slope_italian)),
+    (run_turn novel "ITALIAN?", "Missing alignment for it in this view."),
+    (run_turn (Reading reading_place [shore_page, Annotated reading_place [] Nothing] NoMention) "it", "Missing alignment for it in this view."),
+    (second_italian, quotation (counterpart slope_italian)),
+    (run_turn discussed "la primera en italiano", quotation (counterpart shore_italian)),
+    (run_turn novel "the second one in Italian?", "Which occurrence do you mean?"),
+    (run_turn after_second "next?", "Continue after I.4–9"),
+    (run_turn after_miss "the second one in Italian?", "Which occurrence do you mean?"),
+    (run_turn novel "playa?", "No occurrence of playa here."),
+    (run_turn novel "What does ox-hides mean?", "Chapter One — cattle skins"),
+    (run_turn novel "indigo?", "Chapter One — word present, no note"),
+    (run_turn novel "does indigo occur again?", "Which reading action did you mean?"),
+    (run_turn two "playa?", "repeat fixture — word present, no note\nrepeat fixture — second occurrence")
+  ]
+  putStrLn ("playa?\n" ++ both_meanings)
+  putStrLn ("the second one in Italian?\n" ++ second_italian)
+  putStrLn ("next?\n" ++ run_turn after_second "next?")
+
+-- Each of the following definitions must fail type checking. The first
+-- two vary only the pinned edition or the address, keeping the words identical.
+
+second_edition : Edition
+second_edition = Pinned (work aranda) "controlled alternate source identity" (language aranda)
+
+different_edition : Passage ReaderQuestions.second_edition
+different_edition = Printed (address shore) (quotation shore)
+
+failing "Mismatch between"
+  wrong_edition_note : Note ReaderQuestions.shore → Note ReaderQuestions.different_edition
+  wrong_edition_note note = note
+
+different_address : Passage ReaderQuestions.aranda
+different_address = Printed "another address" (quotation shore)
+
+failing "Mismatch between"
+  wrong_passage_note : Note ReaderQuestions.shore → Note ReaderQuestions.different_address
+  wrong_passage_note note = note
+
+past_view : List (Shown ReaderQuestions.aranda)
+past_view = [Annotated shore [] Nothing]
+
+new_view : List (Shown ReaderQuestions.aranda)
+new_view = [Annotated slope [] Nothing]
+
+failing "Mismatch between"
+  stale_mention : Topic ReaderQuestions.past_view → Topic ReaderQuestions.new_view
+  stale_mention old = old
+
+failing "Mismatch between"
+  moved_bookmark : StudyReply [] ReaderQuestions.reading_place ReaderQuestions.slope
+  moved_bookmark = Say "Looked ahead" NoMention
+
+failing "Mismatch between"
+  advance_empty_shelf : Intent Shelf
+  advance_empty_shelf = ContinueFromBookmark
+
+english_pair : Parallel ReaderQuestions.slope
+english_pair = AlignedWith conrad harbour
+
+failing "Mismatch between"
+  wrong_language : Coverage "it" [Annotated ReaderQuestions.slope [] (Just ReaderQuestions.english_pair)]
+  wrong_language = PairHere english_pair Refl Refl NoMore
+
+failing "Mismatch between"
+  unoffered_parallel : Coverage "it" [Annotated ReaderQuestions.slope [] Nothing]
+  unoffered_parallel = PairHere slope_italian Refl Refl NoMore

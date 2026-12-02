@@ -81,7 +81,7 @@ func (c *Catalog) List() string {
 	for i, b := range c.Books {
 		fmt.Fprintf(&out, "%d %s - %s\n", i+1, b.Title, b.Author)
 	}
-	out.WriteString("Pick one. 0 next, 00 reread, * note, # books, ? help")
+	out.WriteString("Send a title or number. 0 next, 00 reread, ? help.")
 	return out.String()
 }
 

@@ -24,6 +24,7 @@ type State struct {
 	Current   string              `json:"current,omitempty"`
 	Positions map[string]int      `json:"positions,omitempty"` // previous format, migrated when that book is opened
 	Bookmarks map[string]bookmark `json:"bookmarks,omitempty"`
+	Topic     *wordTopic          `json:"word_topic,omitempty"`
 	Recent    []Receipt           `json:"recent,omitempty"`
 }
 
@@ -35,9 +36,11 @@ type span struct {
 }
 
 type bookmark struct {
-	Source string `json:"source"`
-	Page   span   `json:"page"`
-	Trail  []span `json:"trail,omitempty"`
+	Source  string `json:"source"`
+	Page    span   `json:"page"`
+	Trail   []span `json:"trail,omitempty"`
+	Ahead   []span `json:"ahead,omitempty"`
+	Preview *span  `json:"preview,omitempty"` // a cited lookup, separate from the reading place
 }
 
 type Store struct {

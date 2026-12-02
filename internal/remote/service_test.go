@@ -57,7 +57,7 @@ func testService(t *testing.T) (*Service, *httptest.Server, *atomic.Int32) {
 	books := []Book{
 		{ID: "nostromo", Title: "Nostromo", Author: "Joseph Conrad", Aliases: []string{"nostromo a tale of the seaboard"}, SourceURL: server.URL + "/nostromo", SourceBlob: gitHash(nostromo), StartAfter: "CHAPTER ONE"},
 		{ID: "alice", Title: "Alice's Adventures in Wonderland", Author: "Lewis Carroll", Aliases: []string{"alice in wonderland", "alice"}, SourceURL: server.URL + "/alice", SourceBlob: gitHash(alice), StartAfter: "CHAPTER I. Down the Rabbit-Hole"},
-		{ID: "infierno", Title: "Infierno", Author: "Dante Alighieri", Edition: "Aranda y Sanjuán", Format: "aranda-infierno", StartAfter: "_CANTO PRIMERO_", SourceURL: server.URL + "/infierno", SourceBlob: gitHash(infierno)},
+		{ID: "infierno", Title: "Infierno", Author: "Dante Alighieri", Edition: "Aranda y Sanjuán", Aliases: []string{"el infierno", "libro 2", "el libro 2"}, Format: "aranda-infierno", StartAfter: "_CANTO PRIMERO_", SourceURL: server.URL + "/infierno", SourceBlob: gitHash(infierno)},
 	}
 	raw, err := json.Marshal(books)
 	if err != nil {
@@ -171,7 +171,7 @@ func TestInboundDedupAndReset(t *testing.T) {
 	r, server, _ := testService(t)
 	defer server.Close()
 	menu := send(t, r, "+15551234567", "menu", "start reading")
-	if !strings.Contains(menu, "Pick one") {
+	if menu != r.Catalog.List() || !strings.Contains(menu, "1 Nostromo") {
 		t.Fatal(menu)
 	}
 	first := send(t, r, "+15551234567", "1", "1")
@@ -287,6 +287,22 @@ func TestHTTPIngressWithToken(t *testing.T) {
 	}
 	if code, answer := post(payload, "test-secret"); code != 200 || !strings.Contains(string(answer), "Alice was beginning") || !strings.Contains(string(answer), `"outbound"`) {
 		t.Fatalf("ingress failed: HTTP %d %s", code, answer)
+	}
+	if code, _ := post(`{"from":"reader","body":"leer el libro 2"}`, "test-secret"); code != 200 {
+		t.Fatalf("could not open Infierno: HTTP %d", code)
+	}
+	if code, _ := post(`{"from":"reader","body":"show me canto I, verses 13–30"}`, "test-secret"); code != 200 {
+		t.Fatalf("could not look up Infierno passage: HTTP %d", code)
+	}
+	code, answer := post(`{"from":"reader","body":"compare translations"}`, "test-secret")
+	var reply struct {
+		Outbound []sms.Outbound `json:"outbound"`
+	}
+	if err := json.Unmarshal(answer, &reply); err != nil || code != 200 || len(reply.Outbound) != 1 {
+		t.Fatalf("expected one logical comparison: HTTP %d %s (%v)", code, answer, err)
+	}
+	if body := reply.Outbound[0].Body; !strings.Contains(body, "\n\nAranda y Sanjuán\n") || !strings.HasSuffix(body, "con el pie firme siempre más bajo.") {
+		t.Fatalf("HTTP comparison lost text or line breaks: %q", body)
 	}
 }
 
