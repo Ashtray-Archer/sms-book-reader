@@ -44,7 +44,8 @@ func reply(handler sms.Handler, sender, body string, out io.Writer) error {
 // terminal, Return is a convenient alias for the flip phone's zero key.
 func chat(handler sms.Handler, sender string, in io.Reader, out io.Writer) error {
 	scanner := bufio.NewScanner(in)
-	body := "hi"
+	// Reopen the passage in view, including a cited detour with pending choices.
+	body := "00"
 	for {
 		if err := reply(handler, sender, body, out); err != nil {
 			fmt.Fprintln(out, err)

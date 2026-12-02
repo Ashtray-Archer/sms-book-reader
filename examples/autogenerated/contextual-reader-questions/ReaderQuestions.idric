@@ -8,37 +8,44 @@ import System
 
 -- A passage is identified relative to one edition. The spelling at an offset
 -- is checked when attaching a note. No constructor enumerates the books.
+public export
 record Edition where
   constructor Pinned
   work : Text
   source_blob : Text
   language : Text
 
+public export
 record Passage (edition : Edition) where
   constructor Printed
   address : Text
   quotation : Text
 
+public export
 keys : Text → List Text
 keys text = words (pack (map separate (unpack (toLower text))))
   where
     separate : Char → Char
     separate c = if elem c (unpack "?¿!.¡,;:«»“”\"") then ' ' else c
 
+public export
 word_keys : Passage ed → List Text
 word_keys p = keys (quotation p)
 
+public export
 record Note (p : Passage edition) where
   constructor NoteAt
   spelling : Text
   word_position : Elem spelling (word_keys p)
   explanation : Text
 
+public export
 record Parallel (source : Passage ed) where
   constructor AlignedWith
   target_edition : Edition
   counterpart : Passage target_edition
 
+public export
 record Shown (edition : Edition) where
   constructor Annotated
   passage : Passage edition
@@ -47,17 +54,20 @@ record Shown (edition : Edition) where
 
 -- A result identifies both the source passage in the current view and the
 -- particular occurrence in that passage. There can be several of either.
+public export
 data Occurrence : {edition : Edition} → Text → List (Shown edition) → Type where
   InPassage : {block : Shown ed} → Elem term (word_keys (passage block)) →
               Occurrence term (block :: rest)
   FurtherOn : Occurrence term rest → Occurrence term (other :: rest)
 
+public export
 passage_of : (shown : List (Shown ed)) → Occurrence term shown → Shown ed
 passage_of (block :: _) (InPassage _) = block
 passage_of (_ :: rest) (FurtherOn found) = passage_of rest found
 
 -- A reference like "the second one" has an antecedent only in the view
 -- that produced the choices. Opening a fresh view starts with NoMention.
+public export
 data Topic : {ed : Edition} → List (Shown ed) → Type where
   NoMention : Topic shown
   Mentioned : (term : Text) → Occurrence term shown →
@@ -112,6 +122,7 @@ data Intent : Context → Type where
 data StudyReply : {ed : Edition} → List (Shown ed) → Passage ed → Passage ed → Type where
   Say : Text → Topic shown → StudyReply shown place place
 
+public export
 positions : (term : Text) → (tokens : List Text) → List (Elem term tokens)
 positions term [] = []
 positions term (first :: rest) =
@@ -132,6 +143,7 @@ attach p word ordinal explanation =
     Nothing ⇒ Nothing
     Just position ⇒ Just (NoteAt word position explanation)
 
+public export
 occurrences : (term : Text) → (shown : List (Shown ed)) → List (Occurrence term shown)
 occurrences term [] = []
 occurrences term (block :: rest) =
@@ -239,18 +251,23 @@ step context message = dispatch context (resolve context message)
 
 -- The small corpus below is a consumer of the resolver, just as a loaded book
 -- would be. The actual Spanish fragments are from Aranda y Sanjuán's Infierno.
+public export
 aranda : Edition
 aranda = Pinned "Infierno" "dbc7381127a6021f6324e8c87eb47f79f9a7faaf" "es"
 
+public export
 conrad : Edition
 conrad = Pinned "Nostromo" "aa01da0b011767f84b1f5bc3e491d8fbd7d87615" "en"
 
+public export
 reading_place : Passage ReaderQuestions.aranda
 reading_place = Printed "I.4–9" "¡Ah! Cuán penoso me sería"
 
+public export
 shore : Passage ReaderQuestions.aranda
 shore = Printed "I.22–27" "y del mismo modo que aquel que, saliendo anhelante fuera del piélago, al llegar a la playa, se vuelve hacia las ondas peligrosas y las contempla, así mi espíritu, fugitivo aún, se volvió hacia atrás para mirar el lugar de que no salió nunca nadie vivo."
 
+public export
 slope : Passage ReaderQuestions.aranda
 slope = Printed "I.28–30" "Después de haber dado algún reposo a mi fatigado cuerpo, continué subiendo por la solitaria playa, procurando afirmar siempre aquel de mis pies que estuviera más bajo."
 
@@ -260,6 +277,7 @@ harbour = Printed "Chapter One" "a fairly large local trade in ox-hides and indi
 dante : Edition
 dante = Pinned "Inferno" "659616b05a4d78d7362ca980e7c86b9d85949e3f" "it"
 
+public export
 shore_italian : Parallel ReaderQuestions.shore
 shore_italian = AlignedWith dante (Printed "I.22–27" "E come quei che con lena affannata,\nuscito fuor del pelago a la riva,\nsi volge a l’acqua perigliosa e guata,\n\ncosì l’animo mio, ch’ancor fuggiva,\nsi volse a retro a rimirar lo passo\nche non lasciò già mai persona viva.")
 

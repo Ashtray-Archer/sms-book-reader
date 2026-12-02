@@ -1,6 +1,6 @@
 # SMS Book Reader
 
-Say `read Infierno` to open Aranda y Sanjuán’s Spanish translation. The reply is the passage itself. Say `keep reading`, `read that again`, or ask about a word. You can look up an earlier passage and compare it with Dante’s Italian, then pick up where you left off. The shelf also has Conrad’s *Nostromo* and Carroll’s *Alice’s Adventures in Wonderland*.
+Say `read Infierno` to open Aranda y Sanjuán’s Spanish translation. The reply is the passage itself. Say `keep reading`, `read that again`, or ask about a word. Ask `playa?` about a passage, then `does he use it again?` to find later uses in this translation. `Read from the second one` moves your bookmark to that occurrence. You can also look up an earlier passage and compare the wording with Dante’s Italian. The shelf also has Conrad’s *Nostromo* and Carroll’s *Alice’s Adventures in Wonderland*.
 
 From a checkout with Go 1.23 or later, run `go run ./cmd/remote-reader` for a local conversation. The same reader accepts inbound HTTP messages. Carrier delivery is pending. [Reading by text and a sample conversation](REMOTE_READER.md)
 

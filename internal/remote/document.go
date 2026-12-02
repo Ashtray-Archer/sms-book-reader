@@ -36,7 +36,7 @@ const (
 // Each range points into the same text. A change of pace starts at the first
 // unread word, even if the sender's previous bookmark used the old word wrap.
 func (d *document) next(after int, size pace) (span, bool) {
-	i := sort.Search(len(d.units), func(i int) bool { return d.units[i].End > after })
+	i := d.unitIndex(after)
 	if i == len(d.units) {
 		return span{}, false
 	}
@@ -91,9 +91,13 @@ func (d *document) valid(p span) bool {
 }
 
 func (d *document) onPage(p span) []unit {
-	start := sort.Search(len(d.units), func(i int) bool { return d.units[i].End > p.Start })
+	start := d.unitIndex(p.Start)
 	end := sort.Search(len(d.units), func(i int) bool { return d.units[i].Start >= p.End })
 	return d.units[start:end]
+}
+
+func (d *document) unitIndex(pos int) int {
+	return sort.Search(len(d.units), func(i int) bool { return d.units[i].End > pos })
 }
 
 func (d *document) oldPage(index int) (span, bool) {

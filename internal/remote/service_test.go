@@ -171,7 +171,7 @@ func TestInboundDedupAndReset(t *testing.T) {
 	r, server, _ := testService(t)
 	defer server.Close()
 	menu := send(t, r, "+15551234567", "menu", "start reading")
-	if menu != invitation {
+	if menu != r.Catalog.List() || !strings.Contains(menu, "1 Nostromo") {
 		t.Fatal(menu)
 	}
 	first := send(t, r, "+15551234567", "1", "1")

@@ -92,8 +92,9 @@ func TestKeypadConversation(t *testing.T) {
 	r, server, requests := testService(t)
 	defer server.Close()
 	say := func(body string) string { return send(t, r, "reader", "", body) }
-	shelf := say("#")
-	if !strings.Contains(shelf, "3 Infierno") || say("hi") != invitation || say("0") != invitation || requests.Load() != 0 {
+	shelf := say("hi")
+	if !strings.Contains(shelf, "3 Infierno") || !strings.Contains(shelf, "0 next") ||
+		say("0") != shelf || say("#") != shelf || requests.Load() != 0 {
 		t.Fatalf("fresh sender got %q with %d fetches", shelf, requests.Load())
 	}
 	first := say("3")
@@ -205,6 +206,30 @@ func TestEditionFootnotesStayOutsideReading(t *testing.T) {
 	last := say("00")
 	if say("0") != page || say("00") != last {
 		t.Fatal("end changed the place")
+	}
+}
+
+func TestQuotingAWordDoesNotTurnEveryQuestionIntoAGloss(t *testing.T) {
+	r, server, _ := testService(t)
+	defer server.Close()
+	say := func(body string) string { return send(t, r, "reader", "", body) }
+	saved := say("read Infierno")
+	say("show me canto I, verses 22–30")
+	if got := say("?piélago"); !strings.Contains(got, "mar abierto") {
+		t.Fatal(got)
+	}
+	if got := say("solitaria playa?"); !strings.Contains(got, "ladera") {
+		t.Fatal(got)
+	}
+	say("playa?")
+	if got := say("Why does he put the word playa after solitaria?"); !strings.Contains(got, "Which word") || strings.Contains(got, "riva") {
+		t.Fatal(got)
+	}
+	if got := say("does he use it again?"); !strings.Contains(got, "Which word") {
+		t.Fatal("unsupported question left a stale antecedent", got)
+	}
+	if got := say("pick up where I left off"); got != saved {
+		t.Fatal("unsupported question changed the bookmark", got)
 	}
 }
 

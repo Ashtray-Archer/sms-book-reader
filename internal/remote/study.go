@@ -78,18 +78,18 @@ func searchable(s string) string {
 	return " " + strings.Join(strings.Fields(s), " ") + " "
 }
 
-func (d *document) versions(book *Book, p span, act action) string {
+func (d *document) versions(book *Book, p span, act action) (string, bool) {
 	if book.Format != "aranda-infierno" {
-		return "The shelf has one edition of " + book.Title + "."
+		return "The shelf has one edition of " + book.Title + ".", false
 	}
 	units := d.onPage(p)
 	if p.Start != units[0].Start || p.End != units[len(units)-1].End {
-		return "This saved passage covers part of an alignment. You can look up a complete range by verse in canto I."
+		return "This saved passage covers part of an alignment. You can look up a complete range by verse in canto I.", false
 	}
 	var original, working []string
 	for _, u := range units {
 		if u.study == nil {
-			return "No aligned Italian for this passage. The aligned text covers Infierno I, vv. 1–30."
+			return "No aligned Italian for this passage. The aligned text covers Infierno I, vv. 1–30.", false
 		}
 		original = append(original, u.study.italian)
 		if u.study.working != "" {
@@ -98,26 +98,23 @@ func (d *document) versions(book *Book, p span, act action) string {
 	}
 	italianText := strings.Join(original, "\n\n")
 	if act == italian {
-		return italianText
+		return italianText, true
 	}
 	workingText := "Versión de trabajo\n" + strings.Join(working, " ")
 	if act == workingVersion {
 		if len(working) != len(units) {
-			return "The working Spanish covers Infierno I, vv. 13–30."
+			return "The working Spanish covers Infierno I, vv. 13–30.", false
 		}
-		return workingText
+		return workingText, true
 	}
 	reply := d.reference(book, p) + "\n\nItaliano\n" + italianText + "\n\nAranda y Sanjuán\n" + d.body[p.Start:p.End]
 	if len(working) == len(units) {
 		reply += "\n\n" + workingText
 	}
-	return reply
+	return reply, true
 }
 
-func (d *document) studyReply(book *Book, p span, act action, query string) string {
-	if act != annotation {
-		return d.versions(book, p, act)
-	}
+func (d *document) notes(p span, query string) (string, bool) {
 	units := d.onPage(p)
 	var answers []string
 	page := d.body[p.Start:p.End]
@@ -174,7 +171,7 @@ func (d *document) studyReply(book *Book, p span, act action, query string) stri
 		answers = glosses
 	}
 	if len(answers) == 0 {
-		return "No reading note for that here. You can keep reading whenever you’re ready."
+		return "No reading note for that here. You can keep reading whenever you’re ready.", false
 	}
-	return strings.Join(answers, "\n\n")
+	return strings.Join(answers, "\n\n"), true
 }

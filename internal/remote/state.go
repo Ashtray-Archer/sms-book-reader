@@ -24,6 +24,7 @@ type State struct {
 	Current   string              `json:"current,omitempty"`
 	Positions map[string]int      `json:"positions,omitempty"` // previous format, migrated when that book is opened
 	Bookmarks map[string]bookmark `json:"bookmarks,omitempty"`
+	Topic     *wordTopic          `json:"word_topic,omitempty"`
 	Recent    []Receipt           `json:"recent,omitempty"`
 }
 

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -129,14 +130,53 @@ func (s *Service) answer(ctx context.Context, st *State, original string) (strin
 	if cantoRequest.MatchString(cmd) {
 		return s.turn(ctx, st, st.Current, preview, usual, cmd)
 	}
-	if strings.HasSuffix(raw, "?") {
-		return s.turn(ctx, st, st.Current, annotation, usual, cmd)
+	intent := parseContextIntent(original)
+	switch intent.Kind {
+	case "word":
+		return s.turn(ctx, st, st.Current, wordQuestion, usual, intent.Word)
+	case "search-again":
+		return s.turn(ctx, st, st.Current, searchWord, usual, "")
+	case "search":
+		return s.turn(ctx, st, st.Current, searchWord, usual, intent.Word)
+	case "more-results":
+		return s.turn(ctx, st, st.Current, moreResults, usual, "")
+	case "choose":
+		return s.turn(ctx, st, st.Current, readResult, usual, strconv.Itoa(intent.Ordinal))
+	case "parallel":
+		return s.turn(ctx, st, st.Current, ordinalParallel, usual, strconv.Itoa(intent.Ordinal))
 	}
-	for _, prefix := range []string{"?", "¿", "note ", "nota ", "why ", "what ", "qué ", "que ", "por qué ", "por que "} {
-		if strings.HasPrefix(raw, prefix) {
-			return s.turn(ctx, st, st.Current, annotation, usual, cmd)
+	// Keep the older keypad spellings for word questions and edition notes.
+	// An unrecognized question may quote a word for an entirely different reason.
+	note, explicitNote := strings.CutPrefix(cmd, "note ")
+	if !explicitNote {
+		note, explicitNote = strings.CutPrefix(cmd, "nota ")
+	}
+	if explicitNote {
+		if note != "" && strings.Trim(note, "0123456789") == "" {
+			return s.turn(ctx, st, st.Current, annotation, usual, note)
+		}
+		if readingWord(note) {
+			return s.turn(ctx, st, st.Current, wordQuestion, usual, note)
 		}
 	}
+	question := strings.HasSuffix(raw, "?") || strings.HasPrefix(raw, "?") || strings.HasPrefix(raw, "¿")
+	if question && readingWord(cmd) {
+		return s.turn(ctx, st, st.Current, wordQuestion, usual, cmd)
+	}
+	// Some glossary headings are full phrases, e.g. "solitaria playa".
+	if !explicitNote {
+		note = cmd
+	}
+	if question || explicitNote {
+		for _, gloss := range glossary {
+			if note == gloss.word {
+				return s.turn(ctx, st, st.Current, annotation, usual, note)
+			}
+		}
+		st.Topic = nil
+		return "No reading note for that question. Which word or numbered note do you mean?", nil
+	}
+	st.Topic = nil
 	return "Would you like to keep reading, see that passage again, or ask about a word?", nil
 }
 
@@ -162,12 +202,17 @@ const (
 	compareVersions
 	annotation
 	preview
+	wordQuestion
+	searchWord
+	readResult
+	ordinalParallel
+	moreResults
 )
 
 func (s *Service) turn(ctx context.Context, st *State, bookID string, act action, size pace, query string) (string, error) {
 	b := s.Catalog.byID[bookID]
 	if b == nil {
-		return invitation, nil
+		return s.Catalog.List(), nil
 	}
 	doc, err := s.Texts.load(ctx, b)
 	if err != nil {
@@ -190,8 +235,14 @@ func (s *Service) turn(ctx context.Context, st *State, bookID string, act action
 		first, _ := doc.next(0, size) // parseDocument requires a nonempty edition
 		mark = bookmark{Page: first}
 	}
+	if st.Topic != nil && !st.Topic.applies(b, mark) {
+		st.Topic = nil
+	}
+	var reply string
 	atEnd := false
 	switch act {
+	case wordQuestion, searchWord, readResult, ordinalParallel, moreResults:
+		reply = doc.wordTurn(b, st, &mark, act, query)
 	case resume:
 		mark.Preview = nil
 	case advance:
@@ -202,7 +253,7 @@ func (s *Service) turn(ctx context.Context, st *State, bookID string, act action
 		var next span
 		if n := len(mark.Ahead); n > 0 && size == usual {
 			next = mark.Ahead[n-1]
-			if !doc.hasPassage(next) || next.Start < mark.Page.End {
+			if !doc.hasPassage(next) {
 				return "", errors.New("invalid saved next passage")
 			}
 			mark.Ahead = mark.Ahead[:n-1]
@@ -225,7 +276,7 @@ func (s *Service) turn(ctx context.Context, st *State, bookID string, act action
 		old := mark.Page
 		if n := len(mark.Trail); n > 0 {
 			mark.Page = mark.Trail[n-1]
-			if !doc.hasPassage(mark.Page) || mark.Page.End > old.Start {
+			if !doc.hasPassage(mark.Page) {
 				return "", errors.New("invalid saved previous passage")
 			}
 			mark.Trail = mark.Trail[:n-1]
@@ -245,10 +296,21 @@ func (s *Service) turn(ctx context.Context, st *State, bookID string, act action
 		}
 		mark.Preview = &p
 	}
+	switch act {
+	case advance, previous, restart, preview, annotation:
+		st.Topic = nil
+	case resume:
+		if st.Topic != nil && !st.Topic.applies(b, mark) {
+			st.Topic = nil
+		}
+	}
 	mark.Source = b.SourceBlob
 	st.Current = b.ID
 	st.Bookmarks[b.ID] = mark
 	delete(st.Positions, b.ID)
+	if reply != "" {
+		return reply, nil
+	}
 	if atEnd {
 		return "End of " + b.Title + ". You can reread the ending.", nil
 	}
@@ -258,8 +320,15 @@ func (s *Service) turn(ctx context.Context, st *State, bookID string, act action
 		return doc.place(b, p), nil
 	case preview:
 		return doc.reference(b, p) + "\n\n" + doc.body[p.Start:p.End], nil
-	case italian, workingVersion, compareVersions, annotation:
-		return doc.studyReply(b, p, act, query), nil
+	case italian, workingVersion, compareVersions:
+		text, translated := doc.versions(b, p, act)
+		if translated && st.Topic != nil {
+			st.Topic.OtherEditionShown = true
+		}
+		return text, nil
+	case annotation:
+		text, _ := doc.notes(p, query)
+		return text, nil
 	default:
 		return strings.TrimSpace(doc.body[p.Start:p.End]), nil
 	}
