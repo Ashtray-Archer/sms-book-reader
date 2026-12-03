@@ -9,8 +9,12 @@ import (
 func (d *document) reference(book *Book, p span) string {
 	on := d.onPage(p)
 	where := book.Title + " / " + on[0].section
-	if first, last := on[0].study, on[len(on)-1].study; first != nil && last != nil {
-		where += fmt.Sprintf(", vv. %d-%d", first.firstVerse, last.lastVerse)
+	if first, last := on[0].firstVerse, on[len(on)-1].lastVerse; first > 0 && last > 0 {
+		if first == last {
+			where += fmt.Sprintf(", v. %d", first)
+		} else {
+			where += fmt.Sprintf(", vv. %d-%d", first, last)
+		}
 		if p.Start > on[0].Start || p.End < on[len(on)-1].End {
 			where += " (fragment)"
 		}
@@ -79,6 +83,9 @@ func searchable(s string) string {
 }
 
 func (d *document) versions(book *Book, p span, act action) (string, bool) {
+	if book.Format == "se-inferno" {
+		return "No parallel text is linked to this English passage. For the Spanish edition, send Infierno.", false
+	}
 	if book.Format != "aranda-infierno" {
 		return "The shelf has one edition of " + book.Title + ".", false
 	}

@@ -20,8 +20,8 @@ func HTTPHandler(handler Handler, bearerToken string) http.Handler {
 	})
 	mux.HandleFunc("POST /inbound", func(w http.ResponseWriter, r *http.Request) {
 		if bearerToken != "" {
-			provided := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-			if subtle.ConstantTimeCompare([]byte(provided), []byte(bearerToken)) != 1 {
+			scheme, provided, ok := strings.Cut(r.Header.Get("Authorization"), " ")
+			if !ok || !strings.EqualFold(scheme, "Bearer") || subtle.ConstantTimeCompare([]byte(provided), []byte(bearerToken)) != 1 {
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
 				return
 			}
