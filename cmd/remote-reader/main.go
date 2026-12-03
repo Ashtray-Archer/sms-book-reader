@@ -1,11 +1,12 @@
-// Command remote-reader hosts the remote-content reader without assuming any
-// carrier SMS gateway. Its /inbound endpoint returns would-send responses.
+// Command remote-reader serves literature through a CLI, a generic HTTP
+// integration, or a Twilio Messaging webhook.
 package main
 
 import (
 	"bufio"
 	"context"
 	"embed"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -24,7 +25,7 @@ import (
 var files embed.FS
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: remote-reader [chat [SENDER]] | books | message SENDER 'hi' | serve [127.0.0.1:8788]")
+	fmt.Fprintln(os.Stderr, "usage: remote-reader [chat [SENDER]] | books | cache-books | message SENDER 'hi' | serve [ADDR] | serve-twilio [ADDR]")
 }
 
 func reply(handler sms.Handler, sender, body string, out io.Writer) error {
@@ -61,6 +62,21 @@ func chat(handler sms.Handler, sender string, in io.Reader, out io.Writer) error
 			body = "0"
 		}
 	}
+}
+
+func cacheBooks(ctx context.Context, catalog *remote.Catalog, texts *remote.Texts, out io.Writer) error {
+	var failures []error
+	for i := range catalog.Books {
+		b := &catalog.Books[i]
+		if err := texts.CacheBook(ctx, b); err != nil {
+			failures = append(failures, fmt.Errorf("%s: %w", b.ID, err))
+			continue
+		}
+		if _, err := fmt.Fprintf(out, "cached %s %s\n", b.ID, b.SourceBlob); err != nil {
+			return err
+		}
+	}
+	return errors.Join(failures...)
 }
 
 func main() {
@@ -103,6 +119,14 @@ func main() {
 		}
 	case "books":
 		fmt.Println(catalog.List())
+	case "cache-books":
+		if len(args) != 1 {
+			usage()
+			os.Exit(2)
+		}
+		if err := cacheBooks(context.Background(), catalog, reader.Texts, os.Stdout); err != nil {
+			log.Fatal(err)
+		}
 	case "message":
 		if len(args) < 3 {
 			usage()
@@ -111,7 +135,11 @@ func main() {
 		if err := reply(dispatch, args[1], strings.Join(args[2:], " "), os.Stdout); err != nil {
 			log.Fatal(err)
 		}
-	case "serve":
+	case "serve", "serve-twilio":
+		if len(args) > 2 {
+			usage()
+			os.Exit(2)
+		}
 		addr := "127.0.0.1:8788"
 		if len(args) > 1 {
 			addr = args[1]
@@ -120,12 +148,22 @@ func main() {
 		if err != nil {
 			log.Fatal(err)
 		}
-		token := os.Getenv("SMS_BOOK_HTTP_TOKEN")
-		if token == "" && host != "127.0.0.1" && host != "localhost" && host != "::1" {
-			log.Fatal("nonloopback HTTP listener requires SMS_BOOK_HTTP_TOKEN; this is not a verified SMS gateway")
+		var handler http.Handler
+		if args[0] == "serve-twilio" {
+			handler, err = sms.TwilioHandler(dispatch, os.Getenv("SMS_BOOK_TWILIO_URL"), os.Getenv("TWILIO_AUTH_TOKEN"))
+			if err != nil {
+				log.Fatal(err)
+			}
+		} else {
+			token := os.Getenv("SMS_BOOK_HTTP_TOKEN")
+			if token == "" && host != "127.0.0.1" && host != "localhost" && host != "::1" {
+				log.Fatal("nonloopback HTTP listener requires SMS_BOOK_HTTP_TOKEN")
+			}
+			handler = sms.HTTPHandler(dispatch, token)
 		}
-		log.Printf("remote reader HTTP integration ingress on %s (no carrier delivery)", addr)
-		log.Fatal(http.ListenAndServe(addr, sms.HTTPHandler(dispatch, token)))
+		server := &http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second}
+		log.Printf("remote reader %s listening on %s", args[0], addr)
+		log.Fatal(server.ListenAndServe())
 	default:
 		usage()
 		os.Exit(2)

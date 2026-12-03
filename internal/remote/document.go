@@ -12,10 +12,11 @@ import (
 
 type unit struct {
 	span
-	section    string
-	standalone bool // a stanza or an explicitly aligned study passage
-	joinsNext  bool // an alignment boundary inside a complete prose sentence
-	study      *comparison
+	firstVerse, lastVerse int // zero for passages without source verse numbers
+	section               string
+	standalone            bool // a stanza or an explicitly aligned study passage
+	joinsNext             bool // an alignment boundary inside a complete prose sentence
+	study                 *comparison
 }
 
 type document struct {
@@ -121,6 +122,9 @@ func parseDocument(raw []byte, book *Book) (*document, error) {
 	if !utf8.Valid(raw) {
 		return nil, errors.New("source is not UTF-8")
 	}
+	if book.Format == "se-inferno" {
+		return parseSEInferno(raw, book.StartAfter)
+	}
 	lines := strings.Split(strings.ReplaceAll(string(raw), "\r\n", "\n"), "\n")
 	aranda := book.Format == "aranda-infierno"
 	if !aranda {
@@ -222,6 +226,9 @@ func parseDocument(raw []byte, book *Book) (*document, error) {
 		for _, u := range units {
 			u.Start += offset
 			u.End += offset
+			if u.study != nil {
+				u.firstVerse, u.lastVerse = u.study.firstVerse, u.study.lastVerse
+			}
 			u.section = section
 			doc.units = append(doc.units, u)
 		}

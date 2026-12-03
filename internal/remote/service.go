@@ -7,9 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"strconv"
 	"strings"
-	"sync"
 
 	"github.com/isomorphisms/sms-book-reader/internal/sms"
 )
@@ -20,7 +18,6 @@ type Service struct {
 	Catalog *Catalog
 	Texts   *Texts
 	Store   Store
-	mu      sync.Mutex // single-process cursor transitions; only one instance per state dir
 }
 
 func (s *Service) Handle(ctx context.Context, in sms.Inbound) ([]sms.Outbound, error) {
@@ -30,8 +27,11 @@ func (s *Service) Handle(ctx context.Context, in sms.Inbound) ([]sms.Outbound, e
 	if s.Catalog == nil || s.Texts == nil {
 		return nil, errors.New("reader not configured")
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	unlock, err := s.Store.lock(ctx, in.From)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
 
 	st, err := s.Store.Load(in.From)
 	if err != nil {
@@ -41,7 +41,7 @@ func (s *Service) Handle(ctx context.Context, in sms.Inbound) ([]sms.Outbound, e
 	bodyHash := hex.EncodeToString(bodyHashBytes[:])
 	if in.ID != "" {
 		for _, receipt := range st.Recent {
-			if receipt.ID == in.ID {
+			if receipt.ID == in.ID && receipt.CarrierSMS == in.CarrierSMS {
 				if receipt.BodyHash != bodyHash {
 					return nil, errors.New("inbound ID reused with different body")
 				}
@@ -49,12 +49,17 @@ func (s *Service) Handle(ctx context.Context, in sms.Inbound) ([]sms.Outbound, e
 			}
 		}
 	}
-	answer, err := s.answer(ctx, st, in.Body)
+	var answer string
+	if in.CarrierSMS {
+		answer, err = s.carrierAnswer(ctx, st, in.Body)
+	} else {
+		answer, err = s.answer(ctx, st, in.Body)
+	}
 	if err != nil {
 		return nil, err // do not advance if remote retrieval or storage fails
 	}
 	if in.ID != "" {
-		st.Recent = append(st.Recent, Receipt{ID: in.ID, BodyHash: bodyHash, Reply: answer})
+		st.Recent = append(st.Recent, Receipt{ID: in.ID, CarrierSMS: in.CarrierSMS, BodyHash: bodyHash, Reply: answer})
 		if len(st.Recent) > maxReceipts {
 			st.Recent = st.Recent[len(st.Recent)-maxReceipts:]
 		}
@@ -66,127 +71,6 @@ func (s *Service) Handle(ctx context.Context, in sms.Inbound) ([]sms.Outbound, e
 }
 
 const invitation = "What would you like to read? Try a title, or ask what books are available."
-
-func (s *Service) answer(ctx context.Context, st *State, original string) (string, error) {
-	raw := normalized(strings.ReplaceAll(original, "’", "'"))
-	cmd := strings.Trim(strings.TrimSpace(raw), " \t.!?¿¡")
-	cmd = strings.TrimPrefix(cmd, "please ")
-	cmd = strings.TrimSuffix(cmd, " please")
-	cmd = strings.TrimPrefix(cmd, "could you ")
-	cmd = strings.TrimPrefix(cmd, "can you ")
-	if raw == "?" || cmd == "help" || cmd == "ayuda" {
-		if st.Current == "" {
-			return s.Catalog.List(), nil
-		}
-		return help(st.Current), nil
-	}
-	switch cmd {
-	case "", "book", "books", "libros", "list", "catalog", "library", "#", "show books", "show me books", "what books do you have", "what books are available":
-		return s.Catalog.List(), nil
-	case "hi", "hello", "hola", "read", "leer", "start", "start reading", "begin reading", "i want to read",
-		"resume", "resume reading", "where was i", "pick up where i left off", "where did i leave off", "resume my book", "back to reading", "volvamos a la lectura", "retomar la lectura":
-		return s.turn(ctx, st, st.Current, resume, usual, "")
-	case "0", "n", "next", "more", "siguiente", "sigue", "otro", "continúa", "continue", "continue reading", "next passage", "the next passage", "keep reading", "go on", "another passage", "keep going", "read some more", "what happens next", "yes":
-		return s.turn(ctx, st, st.Current, advance, usual, "")
-	case "longer", "more text", "más largo", "mas largo", "un poco más largo", "un poco mas largo":
-		return s.turn(ctx, st, st.Current, advance, long, "")
-	case "shorter", "less text", "más corto", "mas corto", "menos":
-		return s.turn(ctx, st, st.Current, advance, short, "")
-	case "00", "just the text", "solo el texto", "sólo el texto", "again", "otra vez", "repite", "repeat", "repeat that", "read that again", "can i see that again", "show me that again":
-		return s.turn(ctx, st, st.Current, repeat, usual, "")
-	case "b", "back", "previous", "atrás", "atras", "anterior", "the previous passage", "show me the previous passage", "go back one passage", "el pasaje anterior":
-		return s.turn(ctx, st, st.Current, previous, usual, "")
-	case "start over", "restart", "from the beginning", "desde el principio":
-		return s.turn(ctx, st, st.Current, restart, usual, "")
-	case "where", "dónde", "donde", "lugar":
-		return s.turn(ctx, st, st.Current, location, usual, "")
-	case "otra", "otra versión", "otra version", "versión de trabajo", "version de trabajo", "working translation", "show me the working translation":
-		return s.turn(ctx, st, st.Current, workingVersion, usual, "")
-	case "compare", "compare translations", "compare the translations", "compare the versions", "compare with the italian", "comparar traducciones", "compara las traducciones", "en paralelo":
-		return s.turn(ctx, st, st.Current, compareVersions, usual, "")
-	case "it", "italian", "italiano", "original", "in italian", "en italiano", "and in italian", "show me the italian", "y en italiano", "muéstrame el original":
-		return s.turn(ctx, st, st.Current, italian, usual, "")
-	case "*", "what does that mean", "what does this mean", "qué significa eso", "qué significa esto", "que significa eso", "que significa esto", "note", "notes", "reading notes", "nota", "notas", "what changes here", "explain", "por qué", "why":
-		return s.turn(ctx, st, st.Current, annotation, usual, "")
-	case "pause", "pausa", "stop here", "let's stop here", "hasta aquí":
-		if st.Current == "" {
-			return invitation, nil
-		}
-		return "I’ll keep your place.", nil
-	}
-	query := cmd
-	for _, prefix := range []string{"i'd like to start reading ", "i would like to start reading ", "i would like to read ", "i'd like to read ", "i want to start reading ", "i want to read ", "can i read ", "let me read ", "begin reading ", "start reading ", "read me ", "read ", "begin ", "start ", "select ", "choose ", "quiero leer ", "vamos a leer ", "leer ", "lee "} {
-		if strings.HasPrefix(query, prefix) {
-			query = strings.TrimSpace(strings.TrimPrefix(query, prefix))
-			break
-		}
-	}
-	if book := s.Catalog.FindNumber(strings.TrimPrefix(query, "the book ")); book != nil {
-		return s.turn(ctx, st, book.ID, resume, usual, "")
-	}
-	if st.Current == "" {
-		return invitation, nil
-	}
-	if cantoRequest.MatchString(cmd) {
-		return s.turn(ctx, st, st.Current, preview, usual, cmd)
-	}
-	intent := parseContextIntent(original)
-	switch intent.Kind {
-	case "word":
-		return s.turn(ctx, st, st.Current, wordQuestion, usual, intent.Word)
-	case "search-again":
-		return s.turn(ctx, st, st.Current, searchWord, usual, "")
-	case "search":
-		return s.turn(ctx, st, st.Current, searchWord, usual, intent.Word)
-	case "more-results":
-		return s.turn(ctx, st, st.Current, moreResults, usual, "")
-	case "choose":
-		return s.turn(ctx, st, st.Current, readResult, usual, strconv.Itoa(intent.Ordinal))
-	case "parallel":
-		return s.turn(ctx, st, st.Current, ordinalParallel, usual, strconv.Itoa(intent.Ordinal))
-	}
-	// Keep the older keypad spellings for word questions and edition notes.
-	// An unrecognized question may quote a word for an entirely different reason.
-	note, explicitNote := strings.CutPrefix(cmd, "note ")
-	if !explicitNote {
-		note, explicitNote = strings.CutPrefix(cmd, "nota ")
-	}
-	if explicitNote {
-		if note != "" && strings.Trim(note, "0123456789") == "" {
-			return s.turn(ctx, st, st.Current, annotation, usual, note)
-		}
-		if readingWord(note) {
-			return s.turn(ctx, st, st.Current, wordQuestion, usual, note)
-		}
-	}
-	question := strings.HasSuffix(raw, "?") || strings.HasPrefix(raw, "?") || strings.HasPrefix(raw, "¿")
-	if question && readingWord(cmd) {
-		return s.turn(ctx, st, st.Current, wordQuestion, usual, cmd)
-	}
-	// Some glossary headings are full phrases, e.g. "solitaria playa".
-	if !explicitNote {
-		note = cmd
-	}
-	if question || explicitNote {
-		for _, gloss := range glossary {
-			if note == gloss.word {
-				return s.turn(ctx, st, st.Current, annotation, usual, note)
-			}
-		}
-		st.Topic = nil
-		return "No reading note for that question. Which word or numbered note do you mean?", nil
-	}
-	st.Topic = nil
-	return "Would you like to keep reading, see that passage again, or ask about a word?", nil
-}
-
-func help(current string) string {
-	keys := "Try ‘keep reading’, ‘read that again’, ‘back’, or a question about a word. The shortcuts 0, 00, B and # also work."
-	if current == "infierno" {
-		keys += " Try ‘compare translations’ or ‘show me canto I, verses 13–30’."
-	}
-	return keys
-}
 
 type action int
 
@@ -202,6 +86,7 @@ const (
 	compareVersions
 	annotation
 	preview
+	readCanto
 	wordQuestion
 	searchWord
 	readResult
@@ -213,6 +98,9 @@ func (s *Service) turn(ctx context.Context, st *State, bookID string, act action
 	b := s.Catalog.byID[bookID]
 	if b == nil {
 		return s.Catalog.List(), nil
+	}
+	if (act == preview || act == readCanto) && b.Format != "aranda-infierno" && b.Format != "se-inferno" {
+		return "Choose a Dante edition for canto numbers. # lists the books.", nil
 	}
 	doc, err := s.Texts.load(ctx, b)
 	if err != nil {
@@ -234,6 +122,17 @@ func (s *Service) turn(ctx context.Context, st *State, bookID string, act action
 	if !found {
 		first, _ := doc.next(0, size) // parseDocument requires a nonempty edition
 		mark = bookmark{Page: first}
+	}
+	var target span
+	if act == preview || act == readCanto {
+		var ok bool
+		target, ok = doc.lookupCanto(query)
+		if !ok {
+			if b.Format == "se-inferno" {
+				return "Choose a canto from 1 to 34 and verses within that canto.", nil
+			}
+			return "You can look up a canto by number, or a verse range in canto I, verses 1–30.", nil
+		}
 	}
 	if st.Topic != nil && !st.Topic.applies(b, mark) {
 		st.Topic = nil
@@ -286,18 +185,17 @@ func (s *Service) turn(ctx context.Context, st *State, bookID string, act action
 		if mark.Page != old {
 			mark.Ahead = pushPage(mark.Ahead, old)
 		}
-	case preview:
-		if b.Format != "aranda-infierno" {
-			return "Canto references are available in Infierno.", nil
+	case preview, readCanto:
+		if act == preview {
+			mark.Preview = &target
+		} else if found {
+			mark.readFrom(target)
+		} else {
+			mark.Page = target
 		}
-		p, ok := doc.lookupCanto(query)
-		if !ok {
-			return "You can look up a canto by number, or a verse range in canto I, verses 1–30.", nil
-		}
-		mark.Preview = &p
 	}
 	switch act {
-	case advance, previous, restart, preview, annotation:
+	case advance, previous, restart, preview, readCanto, annotation:
 		st.Topic = nil
 	case resume:
 		if st.Topic != nil && !st.Topic.applies(b, mark) {
@@ -330,6 +228,8 @@ func (s *Service) turn(ctx context.Context, st *State, bookID string, act action
 		text, _ := doc.notes(p, query)
 		return text, nil
 	default:
+		st.readingReply = mark.Preview == nil
+		st.readingAction = act
 		return strings.TrimSpace(doc.body[p.Start:p.End]), nil
 	}
 }

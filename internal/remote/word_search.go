@@ -180,10 +180,7 @@ func (d *document) wordTurn(b *Book, st *State, mark *bookmark, act action, quer
 			return fmt.Sprintf("I showed %d. Choose a number from that list.", len(last.Hits))
 		}
 		p := d.occurrencePassage(last.Hits[ordinal-1])
-		if mark.Page != p {
-			mark.Trail = pushPage(mark.Trail, mark.Page)
-		}
-		mark.Page, mark.Preview, mark.Ahead = p, nil, nil
+		mark.readFrom(p)
 		st.Topic = nil
 	}
 	return ""
@@ -223,8 +220,8 @@ func (d *document) searchReport(b *Book, topic *wordTopic) string {
 	for i, hit := range topic.Results.Hits {
 		u := d.units[d.unitIndex(hit.Start)]
 		place := u.section
-		if u.study != nil {
-			place += fmt.Sprintf(", vv. %d–%d", u.study.firstVerse, u.study.lastVerse)
+		if u.firstVerse > 0 {
+			place += fmt.Sprintf(", vv. %d–%d", u.firstVerse, u.lastVerse)
 		}
 		fmt.Fprintf(&out, "\n%d. %s · %s", i+1, place, d.excerpt(u.span, hit))
 	}

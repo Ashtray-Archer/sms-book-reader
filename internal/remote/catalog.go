@@ -47,7 +47,7 @@ func ParseCatalog(raw []byte) (*Catalog, error) {
 			!gitBlobID.MatchString(b.SourceBlob) || b.StartAfter == "" || c.byID[b.ID] != nil {
 			return nil, fmt.Errorf("incomplete/duplicate catalog entry %q", b.ID)
 		}
-		if b.Format != "" && b.Format != "aranda-infierno" {
+		if b.Format != "" && b.Format != "aranda-infierno" && b.Format != "se-inferno" {
 			return nil, fmt.Errorf("unknown text format for %q", b.ID)
 		}
 		u, err := url.Parse(b.SourceURL)
@@ -79,9 +79,9 @@ func (c *Catalog) Find(s string) *Book {
 func (c *Catalog) List() string {
 	var out strings.Builder
 	for i, b := range c.Books {
-		fmt.Fprintf(&out, "%d %s - %s\n", i+1, b.Title, b.Author)
+		fmt.Fprintf(&out, "%d %s\n", i+1, b.Title)
 	}
-	out.WriteString("Send a title or number. 0 next, 00 reread, ? help.")
+	out.WriteString("Send a number. For Dante, try book and canto (4 5). 0 next, 00 reread, ? help.")
 	return out.String()
 }
 

@@ -30,5 +30,17 @@
     "source_git_blob_sha1":"dbc7381127a6021f6324e8c87eb47f79f9a7faaf",
     "start_after":"_CANTO PRIMERO_",
     "source_page":"https://github.com/walnut-burgundy/mi-Dante/tree/40a1a17e9ad358d44300c0f4ebdb8e43444017e4/traducciones/Manuel-Aranda-y-Sanjuan"
+  },
+  {
+    "id":"inferno-longfellow",
+    "title":"Inferno (English)",
+    "author":"Dante Alighieri",
+    "edition":"Henry Wadsworth Longfellow",
+    "aliases":["longfellow", "inferno longfellow", "english inferno", "inferno english", "inferno in english", "dante in english", "dante english", "inferno (longfellow)"],
+    "format":"se-inferno",
+    "source_url":"https://raw.githubusercontent.com/standardebooks/dante-alighieri_the-divine-comedy_henry-wadsworth-longfellow/44145f1165d9d6258ce6bee4723ac17475845ab5/src/epub/text/inferno.xhtml",
+    "source_git_blob_sha1":"ad35792f833eac9066b05471ed3d156ce6f246ca",
+    "start_after":"inferno",
+    "source_page":"https://standardebooks.org/ebooks/dante-alighieri/the-divine-comedy/henry-wadsworth-longfellow"
   }
 ]
