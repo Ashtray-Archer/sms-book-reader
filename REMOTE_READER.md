@@ -1,5 +1,7 @@
 # Reading by text
 
+Text `#` to list four books. Each number stays with its edition. Send `4 5` or `BOOK 4 5` to start the English *Inferno* at canto V in one exchange. Send `0` for the next tercet. Canto numbers work the same way in the Spanish edition, book 3.
+
 Say `read Infierno` or `quiero leer el libro 2`. The reply is the opening in Aranda y Sanjuán’s Spanish, or the passage you last read in that book. Say `siguiente` or `keep reading` for the next passage. Returning later with `pick up where I left off` rereads your saved passage. Each book keeps its own place. A new reader can send `hi` for the numbered shelf. `#` brings it back at any time.
 
 | Text | Reply |
@@ -16,12 +18,15 @@ Say `read Infierno` or `quiero leer el libro 2`. The reply is the opening in Ara
 | `read from the second one`, `read from 2` | Open the passage containing the chosen occurrence from the latest list. `Back` restores the previous reading place. |
 | `compare translations`, `en paralelo` | Italian and historical Spanish, followed by the working Spanish when available for the whole passage. |
 | `and in Italian?`, `IT` | Just the Italian, with verse breaks. `OTRA` shows the working Spanish. |
+| `4 5`, `BOOK 4 5` | Begin reading Longfellow’s canto V. The next text continues at verse 4. |
+| `read from canto V` | Set the bookmark to that canto in the active Dante edition. `B` returns to the previous reading place. |
+| `EDITION` | Identify the active edition and its source without moving the bookmark. |
 | `reading notes`, `*` | Commentary or edition footnotes for the passage in view. |
 | `where` | The chapter or canto and the opening words of the passage in view. |
 | `longer`, `shorter` | Change the next turn’s length, starting at the first unread words. |
 | `what books are available?`, `#` | The shelf. The old numeric shelf shortcuts still work. |
 
-A cited lookup becomes the passage in view. Questions, comparisons and rereads refer to that passage until you return to reading. `Back` during a lookup returns directly to the reading passage. Silence keeps your place. The personal label `libro 2` means *Infierno*. Bare digits still refer to the numbered shelf.
+A cited lookup becomes the passage in view. Questions, comparisons and rereads refer to that passage until you return to reading. `Back` during a lookup returns directly to the reading passage. Silence keeps your place. Longfellow’s English edition (book 4, or `read Longfellow`) supports canto and verse lookup across all 34 cantos. A range includes each whole tercet it touches, or the canto’s single closing line. The personal label `libro 2` means *Infierno*. Bare digits still refer to the numbered shelf.
 
 ## A turn in *Infierno*
 
@@ -47,25 +52,43 @@ From the same word discussion, `does he use it again?` searches Aranda’s Spani
 
 An ordinary reading turn contains only the literature. Prose turns at sentence or paragraph boundaries. Verse retains its line breaks. A complete sentence or stanza can run past the preferred length. Each reading turn is one logical reply, even if a carrier would use several SMS segments for it.
 
+## The English *Inferno*
+
+Text `4` to receive Longfellow’s opening.
+
+> Midway upon the journey of our life\
+> I found myself within a forest dark,\
+> For the straightforward pathway had been lost.
+
+The reader preserves the edition’s punctuation and verse breaks, including a canto’s final single line. Endnote callouts, canto synopses and the preface sit outside the reading sequence. `canto V` visits the passage temporarily. `4 5` sets the English bookmark there. The existing `read Inferno` shortcut continues to open the Spanish edition. [Standard Ebooks edition translated by Henry Wadsworth Longfellow](https://standardebooks.org/ebooks/dante-alighieri/the-divine-comedy/henry-wadsworth-longfellow)
+
 ## Try a conversation
 
 From a checkout with Go 1.23 or later, run `go run ./cmd/remote-reader`. This shows the shelf or reopens the passage you were viewing, including a cited detour. Type replies as you would on the phone. Return alone means next in the terminal. `quit` or end of input closes it.
 
 For a separate test reader, use `go run ./cmd/remote-reader chat example`. The single-message interface is `go run ./cmd/remote-reader message example '0'`. Both use the same handler and bookmarks as HTTP. The default state directory is `~/.local/state/sms-book-reader/remote`. Set `SMS_READER_HOME` to choose its parent.
 
-The first selection downloads the pinned edition over HTTPS. The reader verifies its Git blob before writing a private local cache. Later visits can use that cache offline. The catalog also includes the Gutenberg editions of [Nostromo](https://www.gutenberg.org/ebooks/2021) and [Alice’s Adventures in Wonderland](https://www.gutenberg.org/ebooks/11).
+Run `go run ./cmd/remote-reader cache-books` with the same `SMS_READER_HOME` as the service to fetch, verify and parse all four editions before accepting texts. It prints the verified source identity for each edition and creates no reader records. With an empty cache, the first selection downloads its pinned edition over HTTPS. The reader verifies its Git blob before writing a private local cache. Later visits can use that cache offline. The catalog also includes the Gutenberg editions of [Nostromo](https://www.gutenberg.org/ebooks/2021) and [Alice’s Adventures in Wonderland](https://www.gutenberg.org/ebooks/11).
 
 ## SMS transport
 
 `go run ./cmd/remote-reader serve 127.0.0.1:8788` starts the HTTP integration endpoint. A gateway submits `POST /inbound` with a JSON body such as `{"id":"message-001","from":"example","body":"hi"}`. The reply contains an `outbound` array of `{to,body}`. Set `SMS_BOOK_HTTP_TOKEN` for bearer authentication. A non-loopback listener requires a token. `GET /health` reports availability.
 
-A live phone number still needs a carrier adapter for authenticated inbound messages, outbound delivery, SMS segmentation and delivery receipts. The integration endpoint returns the proposed response to its caller. The reader runs one process per state directory. It saves each sender’s state in a private file by atomic replacement and remembers the last 32 inbound IDs for retries. A retry of an identical message ID and body returns the original response. A carrier adapter needs a durable outbox to recover a failed outbound send after a bookmark has been stored.
+For a Twilio SMS number, configure its incoming-message webhook as a form POST to the public HTTPS path `/twilio/inbound`. Run `go run ./cmd/remote-reader serve-twilio` behind your HTTPS reverse proxy. It listens on `127.0.0.1:8788` by default. Supply `SMS_BOOK_TWILIO_URL` with the exact public URL (no query or fragment) and `TWILIO_AUTH_TOKEN` with the account auth token used to sign callbacks. The handler verifies the signature against the configured URL and returns the reply as one TwiML `Message`. The provider handles transmission. This setup supports auth-token signing. [Twilio webhook signatures](https://www.twilio.com/docs/usage/security#validating-requests) · [TwiML Message](https://www.twilio.com/docs/messaging/twiml/message)
+
+Use `?` for reader help. The adapter leaves carrier control words such as STOP, START and HELP to the provider. For a US short code, configure those responses in its Messaging Service. Disable Smart Encoding to preserve the edition’s punctuation. A receipt from this reader records what it returned to the gateway. Handset delivery is a separate event. [Twilio opt-out handling](https://www.twilio.com/docs/messaging/tutorials/advanced-opt-out) · [SMS encoding](https://www.twilio.com/docs/glossary/what-sms-character-limit)
+
+One turn may travel in multiple carrier segments. When a reply exceeds the provider’s message limit, the reader sends a portion ending with `[Text 0 for more.]`. Text `0` to receive the unread portion, or `00` to repeat the displayed portion. The remainder survives a restart. Each incoming reading request produces at most one reply.
+
+The reader saves bookmarks and the last 32 inbound IDs per sender in private files by atomic replacement. A retry with the same ID and body returns its original reply. On Linux, Android, macOS and supported BSD hosts, the CLI and server lock each reader’s transaction across processes sharing a local state directory. Use one process per state directory on other hosts.
 
 Bookmarks and cited lookups identify byte ranges in the normalized, pinned edition. A 240-character bookmark from the earlier remote reader still identifies the words it displayed. The next turn continues at the first unread word, even if the old boundary fell inside a sentence. Bookmarks that already store byte ranges keep their ranges. The earlier fixture-based jog keeps its own state.
 
 ## Verification
 
-`go test -race ./...` exercises keypad and conversational input, whole reading units, cited lookups, exact back/forward replay, the translation layers, footnotes, restart, migration, retries and HTTP ingress. `go vet ./...` checks the packages. `SMS_READER_LIVE=1 go test -run TestLive -v ./internal/remote` verifies the three complete book sources plus the aligned Italian and working Spanish against the pinned reading project.
+`go test -race ./...` exercises keypad and conversational input, whole reading units, cited lookups, exact back/forward replay, the translation layers, footnotes, restart, migration, retries and HTTP ingress. `go vet ./...` checks the packages. `SMS_READER_LIVE=1 go test -run TestLive -v ./internal/remote` verifies the four complete book sources plus the aligned Italian and working Spanish against the pinned reading project.
+
+To read all four books from start to finish through signed test callbacks, run `SMS_READER_COMPLETE=1 go test -count=1 -v -run "^TestCompleteBooksThroughSMS$" ./internal/remote`. The test compares replies with checksums derived from the source texts. Set `SMS_READER_COMPLETE_CACHE` to a cache directory containing `books/` to run offline. The test creates fresh reader state and sends no messages over a carrier.
 
 ## The contextual grammar
 

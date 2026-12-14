@@ -1,8 +1,10 @@
 # SMS Book Reader
 
-Say `read Infierno` to open Aranda y Sanjuán’s Spanish translation. The reply is the passage itself. Say `keep reading`, `read that again`, or ask about a word. Ask `playa?` about a passage, then `does he use it again?` to find later uses in this translation. `Read from the second one` moves your bookmark to that occurrence. You can also look up an earlier passage and compare the wording with Dante’s Italian. The shelf also has Conrad’s *Nostromo* and Carroll’s *Alice’s Adventures in Wonderland*.
+Text `BOOK 4 5` to start canto V of Dante’s *Inferno* in Longfellow’s English. The first reply is the opening tercet. Text `0` for the next, `00` to reread, or `B` to go back. Text `3 5` for canto V in Aranda y Sanjuán’s Spanish. Each edition keeps its own bookmark.
 
-From a checkout with Go 1.23 or later, run `go run ./cmd/remote-reader` for a local conversation. The same reader accepts inbound HTTP messages. Carrier delivery is pending. [Reading by text and a sample conversation](REMOTE_READER.md)
+Text `#` for the shelf, which also includes Conrad’s *Nostromo* and Carroll’s *Alice’s Adventures in Wonderland*. Text `EDITION` for the author, translator where available, and source. In Spanish *Infierno*, `playa?` followed by `does he use it again?` finds later uses of the word in that edition.
+
+Run `go run ./cmd/remote-reader` with Go 1.23 or later for a local conversation. The service also accepts signed Twilio SMS callbacks. Receiving a text on a handset requires a configured number and a public HTTPS callback. [Reading commands, editions and gateway setup](REMOTE_READER.md)
 
 ## Earlier mock jog
 

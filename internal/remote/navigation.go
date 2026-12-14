@@ -45,15 +45,15 @@ func (d *document) lookupCanto(query string) (span, bool) {
 		if m[2] == "" {
 			return d.next(u.Start, usual)
 		}
-		if u.study == nil || first < u.study.firstVerse || first > u.study.lastVerse {
+		if u.firstVerse == 0 || first < u.firstVerse || first > u.lastVerse {
 			continue
 		}
 		for j := i; j < len(d.units); j++ {
 			end := d.units[j]
-			if end.section != section || end.study == nil {
+			if end.section != section || end.firstVerse == 0 {
 				break
 			}
-			if last <= end.study.lastVerse {
+			if last <= end.lastVerse {
 				return span{d.units[d.completeFrom(i)].Start, d.units[d.completeThrough(j)].End}, true
 			}
 		}
@@ -83,4 +83,13 @@ func (m bookmark) focus() span {
 // bookmark. Its edition bytes still identify the passage the reader saw.
 func (d *document) hasPassage(p span) bool {
 	return d.valid(p) && len(d.onPage(p)) != 0
+}
+
+// Both a word-search selection and a direct canto address start a new
+// reading sequence. Back still returns to the previously saved passage.
+func (m *bookmark) readFrom(p span) {
+	if m.Page != p {
+		m.Trail = pushPage(m.Trail, m.Page)
+	}
+	m.Page, m.Preview, m.Ahead = p, nil, nil
 }

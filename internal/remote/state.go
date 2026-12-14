@@ -15,17 +15,21 @@ const maxReceipts = 32
 // Receipt lets a gateway retry the same inbound ID without advancing twice.
 // It is not an outbound carrier delivery receipt or a transactional outbox.
 type Receipt struct {
-	ID       string `json:"id"`
-	BodyHash string `json:"body_sha256"`
-	Reply    string `json:"reply"`
+	CarrierSMS bool   `json:"carrier_sms,omitempty"`
+	ID         string `json:"id"`
+	BodyHash   string `json:"body_sha256"`
+	Reply      string `json:"reply"`
 }
 
 type State struct {
-	Current   string              `json:"current,omitempty"`
-	Positions map[string]int      `json:"positions,omitempty"` // previous format, migrated when that book is opened
-	Bookmarks map[string]bookmark `json:"bookmarks,omitempty"`
-	Topic     *wordTopic          `json:"word_topic,omitempty"`
-	Recent    []Receipt           `json:"recent,omitempty"`
+	readingReply  bool // true while rendering the selected reading passage
+	readingAction action
+	CarrierAside  *carrierPart        `json:"carrier_aside,omitempty"`
+	Current       string              `json:"current,omitempty"`
+	Positions     map[string]int      `json:"positions,omitempty"` // previous format, migrated when that book is opened
+	Bookmarks     map[string]bookmark `json:"bookmarks,omitempty"`
+	Topic         *wordTopic          `json:"word_topic,omitempty"`
+	Recent        []Receipt           `json:"recent,omitempty"`
 }
 
 // The range identifies the words the sender actually saw, including any
@@ -36,11 +40,12 @@ type span struct {
 }
 
 type bookmark struct {
-	Source  string `json:"source"`
-	Page    span   `json:"page"`
-	Trail   []span `json:"trail,omitempty"`
-	Ahead   []span `json:"ahead,omitempty"`
-	Preview *span  `json:"preview,omitempty"` // a cited lookup, separate from the reading place
+	Carrier *carrierPart `json:"carrier,omitempty"`
+	Source  string       `json:"source"`
+	Page    span         `json:"page"`
+	Trail   []span       `json:"trail,omitempty"`
+	Ahead   []span       `json:"ahead,omitempty"`
+	Preview *span        `json:"preview,omitempty"` // a cited lookup, separate from the reading place
 }
 
 type Store struct {

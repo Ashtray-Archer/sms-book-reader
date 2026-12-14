@@ -40,6 +40,10 @@ func testService(t *testing.T) (*Service, *httptest.Server, *atomic.Int32) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	english, err := os.ReadFile("../../testdata/inferno-longfellow-excerpt.xhtml")
+	if err != nil {
+		t.Fatal(err)
+	}
 	count := new(atomic.Int32)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		count.Add(1)
@@ -48,6 +52,8 @@ func testService(t *testing.T) (*Service, *httptest.Server, *atomic.Int32) {
 			_, _ = w.Write(nostromo)
 		case "/alice":
 			_, _ = w.Write(alice)
+		case "/longfellow":
+			_, _ = w.Write(english)
 		case "/infierno":
 			_, _ = w.Write(infierno)
 		default:
@@ -58,6 +64,7 @@ func testService(t *testing.T) (*Service, *httptest.Server, *atomic.Int32) {
 		{ID: "nostromo", Title: "Nostromo", Author: "Joseph Conrad", Aliases: []string{"nostromo a tale of the seaboard"}, SourceURL: server.URL + "/nostromo", SourceBlob: gitHash(nostromo), StartAfter: "CHAPTER ONE"},
 		{ID: "alice", Title: "Alice's Adventures in Wonderland", Author: "Lewis Carroll", Aliases: []string{"alice in wonderland", "alice"}, SourceURL: server.URL + "/alice", SourceBlob: gitHash(alice), StartAfter: "CHAPTER I. Down the Rabbit-Hole"},
 		{ID: "infierno", Title: "Infierno", Author: "Dante Alighieri", Edition: "Aranda y Sanjuán", Aliases: []string{"el infierno", "libro 2", "el libro 2"}, Format: "aranda-infierno", StartAfter: "_CANTO PRIMERO_", SourceURL: server.URL + "/infierno", SourceBlob: gitHash(infierno)},
+		{ID: "inferno-longfellow", Title: "Inferno (English)", Author: "Dante Alighieri", Edition: "Henry Wadsworth Longfellow", Aliases: []string{"longfellow", "inferno in english"}, Format: "se-inferno", StartAfter: "inferno", SourceURL: server.URL + "/longfellow", SourceBlob: gitHash(english)},
 	}
 	raw, err := json.Marshal(books)
 	if err != nil {
