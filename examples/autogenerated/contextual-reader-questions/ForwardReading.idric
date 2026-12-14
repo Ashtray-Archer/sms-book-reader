@@ -1,0 +1,384 @@
+module ForwardReading
+
+import Data.List
+import Data.List.Elem
+import Data.Text
+import Decidable.Equality
+import ReaderQuestions
+import System
+
+-- Rules with a captured word or ordinal have exactly one slot between their
+-- literal words. A reference to an earlier word has no captured spelling.
+data Rule = ThisWord Bool (List Text) (List Text)
+          | LaterWord (List Text) (List Text)
+          | EarlierTopic (List Text)
+          | MoreMatches (List Text)
+          | ReadFrom (List Text) (List Text)
+          | ParallelFor (List Text) (List Text)
+
+grammar : List Rule
+grammar =
+  [ EarlierTopic ["does", "he", "use", "it", "again"]
+  , EarlierTopic ["does", "she", "use", "it", "again"]
+  , EarlierTopic ["does", "it", "occur", "again"]
+  , EarlierTopic ["does", "it", "appear", "again"]
+  , EarlierTopic ["where", "does", "it", "appear", "again"]
+  , EarlierTopic ["where", "does", "it", "occur", "again"]
+  , EarlierTopic ["aparece", "de", "nuevo"]
+  , EarlierTopic ["aparece", "otra", "vez"]
+  , MoreMatches ["more", "matches"]
+  , MoreMatches ["more", "results"]
+  , MoreMatches ["más", "resultados"]
+  , MoreMatches ["mas", "resultados"]
+  , LaterWord ["does"] ["occur", "again"]
+  , LaterWord ["does"] ["appear", "again"]
+  , LaterWord ["does", "he", "use"] ["again"]
+  , LaterWord ["does", "she", "use"] ["again"]
+  , LaterWord ["where", "does"] ["occur", "again"]
+  , LaterWord ["where", "does"] ["appear", "again"]
+  , LaterWord ["find"] ["ahead"]
+  , LaterWord ["aparece"] ["de", "nuevo"]
+  , LaterWord ["aparece"] ["otra", "vez"]
+  , ParallelFor ["the"] ["one", "in", "italian"]
+  , ParallelFor ["the"] ["in", "italian"]
+  , ParallelFor ["la"] ["en", "italiano"]
+  , ParallelFor ["el"] ["en", "italiano"]
+  , ReadFrom ["read", "from", "the"] ["one"]
+  , ReadFrom ["read", "from", "the"] []
+  , ReadFrom ["read", "from"] []
+  , ReadFrom ["lee", "desde", "la"] []
+  , ReadFrom ["lee", "desde", "el"] []
+  , ReadFrom ["lee", "desde"] []
+  , ThisWord False ["what", "does"] ["mean"]
+  , ThisWord False ["qué", "significa"] []
+  , ThisWord False ["que", "significa"] []
+  , ThisWord True [] []
+  ]
+
+data Request = About Text | NamedSearch Text | SearchAgain | MoreResults | StartReading Number | InItalian Number | Other
+
+as_row : Text → List Text → Text
+as_row tag tokens = tag ++ "\t" ++ unwords tokens
+
+with_slot : List Text → Text → List Text → List Text
+with_slot before slot after = before ++ (slot :: after)
+
+grammar_row : Rule → Text
+grammar_row (ThisWord needs_question before after) =
+  as_row (if needs_question then "word-question" else "word") (with_slot before "<word>" after)
+grammar_row (LaterWord before after) = as_row "search" (with_slot before "<word>" after)
+grammar_row (EarlierTopic terms) = as_row "search-again" terms
+grammar_row (MoreMatches terms) = as_row "more-results" terms
+grammar_row (ReadFrom before after) = as_row "choose" (with_slot before "<ordinal>" after)
+
+grammar_row (ParallelFor before after) = as_row "parallel" (with_slot before "<ordinal>" after)
+
+-- This starter shelf uses the ASCII and Latin-1 letters. The prelude lowers
+-- ASCII capitals only. Keep accented letters and word-internal apostrophes.
+lower_letter : Char → Char
+lower_letter '’' = '\''
+lower_letter 'Ÿ' = 'ÿ'
+lower_letter c =
+  if ('À' <= c && c <= 'Ö') || ('Ø' <= c && c <= 'Þ')
+    then chr (ord c + 32) else toLower c
+
+letter : Char → Bool
+letter c = isAlpha c || c ≟ 'ß' || ('à' <= c && c <= 'ö') || ('ø' <= c && c <= 'ÿ')
+
+interior_word : List Char → Bool
+interior_word [] = True
+interior_word (first :: rest) =
+  if letter first then interior_word rest
+  else if elem first ['-', '\'', '’']
+       then case rest of
+              following :: more ⇒ letter following && interior_word more
+              [] ⇒ False
+       else False
+
+is_word : Text → Bool
+is_word spelling = case unpack spelling of
+  first :: rest ⇒ letter first && interior_word rest
+  [] ⇒ False
+
+ordinal_names : List (Text, Number)
+ordinal_names = [("first", 1), ("primero", 1), ("primera", 1),
+                 ("second", 2), ("segundo", 2), ("segunda", 2),
+                 ("third", 3), ("tercero", 3), ("tercera", 3)]
+
+ordinal : Text → Maybe Number
+ordinal spelling = case lookup spelling ordinal_names of
+  Just position ⇒ Just position
+  Nothing ⇒ let digits = unpack spelling in
+    if length digits <= 4 && all isDigit digits then
+      case parsePositive {a=Number} spelling of
+        Just (S n) ⇒ Just (S n)
+        _ ⇒ Nothing
+    else Nothing
+
+capture : List Text → List Text → List Text → Maybe Text
+capture [] after (word :: rest) = if rest ≟ after then Just word else Nothing
+capture (literal :: before) after (first :: rest) =
+  if literal ≟ first then capture before after rest else Nothing
+capture _ _ [] = Nothing
+
+word_in : (Text → Request) → List Text → List Text → List Text → Maybe Request
+word_in action before after input = do
+  captured ← capture before after input
+  if is_word captured then Just (action captured) else Nothing
+
+match_rule : Bool → List Text → Rule → Maybe Request
+match_rule question input (ThisWord needed before after) =
+  if needed && not question then Nothing else word_in About before after input
+match_rule _ input (LaterWord before after) = word_in NamedSearch before after input
+match_rule _ input (EarlierTopic terms) = if input ≟ terms then Just SearchAgain else Nothing
+match_rule _ input (MoreMatches terms) = if input ≟ terms then Just MoreResults else Nothing
+match_rule _ input (ReadFrom before after) = do
+  captured ← capture before after input
+  choice_number ← ordinal captured
+  pure (StartReading choice_number)
+match_rule _ input (ParallelFor before after) = do
+  captured ← capture before after input
+  choice_number ← ordinal captured
+  pure (InItalian choice_number)
+
+first_match : Bool → List Text → List Rule → Request
+first_match _ _ [] = Other
+first_match question input (rule :: rest) = case match_rule question input rule of
+  Just request ⇒ request
+  Nothing ⇒ first_match question input rest
+
+parse_message : Text → Request
+parse_message message =
+  let trimmed = unpack (trim message)
+      question = isSuffixOf ['?'] trimmed
+      left = dropWhile (\c ⇒ elem c ['¿', '¡']) trimmed
+      inner = reverse (dropWhile (\c ⇒ elem c ['.', '!', '?']) (reverse left)) in
+  first_match question (words (pack (map lower_letter inner))) grammar
+
+reply_tag : Request → Text
+reply_tag (About spelling) = "word\t" ++ spelling
+reply_tag (NamedSearch spelling) = "search\t" ++ spelling
+reply_tag SearchAgain = "search-again"
+reply_tag MoreResults = "more-results"
+reply_tag (StartReading position) = "choose\t" ++ show position
+reply_tag (InItalian position) = "parallel\t" ++ show position
+reply_tag Other = "other"
+
+-- The storage adapter supplies the suffix after the displayed passage, which
+-- may be earlier or later than the bookmark. Each offered occurrence belongs
+-- to that suffix and that edition, independently of where reading resumes.
+record SearchOrigin (ed : Edition) where
+  constructor AtView
+  saved_page : Passage ed
+  on_screen : List (Shown ed)
+  after_view : List (Shown ed)
+
+record Offer (origin : SearchOrigin ed) (term : Text) where
+  constructor Offered
+  choices : List (Occurrence term (after_view origin))
+  still_ahead : List (Occurrence term (after_view origin))
+
+data SearchReply : {ed : Edition} → (origin : SearchOrigin ed) → Text →
+                   Passage ed → Passage ed → Type where
+  Listed : Offer origin term → SearchReply origin term (saved_page origin) (saved_page origin)
+
+offer_page : {origin : SearchOrigin ed} → List (Occurrence term (after_view origin)) →
+             SearchReply origin term (saved_page origin) (saved_page origin)
+offer_page results = Listed (Offered (take 3 results) (drop 3 results))
+
+look_ahead : (origin : SearchOrigin ed) → (term : Text) →
+             SearchReply origin term (saved_page origin) (saved_page origin)
+look_ahead origin term =
+  offer_page (occurrences term (after_view origin))
+
+more_results : {origin : SearchOrigin ed} → Offer origin term → Request →
+               Maybe (SearchReply origin term (saved_page origin) (saved_page origin))
+more_results offered MoreResults = case still_ahead offered of
+  [] ⇒ Nothing
+  remaining ⇒ Just (offer_page remaining)
+more_results _ _ = Nothing
+
+data Subject : {ed : Edition} → SearchOrigin ed → Type where
+  DiscussedHere : Topic (on_screen origin) → Subject origin
+  SearchedFor : (term : Text) → Offer origin term → Subject origin
+  ParallelShown : {ed : Edition} → {origin : SearchOrigin ed} →
+                  (source : Shown ed) → Elem source (on_screen origin) →
+                  (aligned : Parallel (passage source)) →
+                  (0 supplied : parallel source = Just aligned) → Subject origin
+
+-- In a comparison the writer and the translator can be using different
+-- words. A pronoun alone cannot choose their editions for the reader.
+data Reference = AskWord | SearchFor Text | AskEdition
+
+resolve_again : Subject origin → Reference
+resolve_again (DiscussedHere NoMention) = AskWord
+resolve_again (DiscussedHere (Mentioned term _ _)) = SearchFor term
+resolve_again (SearchedFor term _) = SearchFor term
+resolve_again (ParallelShown _ _ _ _) = AskEdition
+
+reference_tag : Reference → Text
+reference_tag AskWord = "ask-word"
+reference_tag (SearchFor _) = "search-word"
+reference_tag AskEdition = "ask-edition"
+
+search_term : (origin : SearchOrigin ed) → Subject origin → Request → Maybe Text
+search_term _ _ (NamedSearch term) = Just term
+search_term _ subject SearchAgain = case resolve_again subject of
+  SearchFor term ⇒ Just term
+  _ ⇒ Nothing
+search_term _ _ _ = Nothing
+
+-- This witness identifies the particular numbered result even when two
+-- occurrences take the reader to the same printed passage.
+data AtResult : Number → List a → a → Type where
+  FirstResult : AtResult 0 (result :: rest) result
+  NextResult : AtResult n rest result → AtResult (S n) (skipped :: rest) result
+
+numbered_result : (index : Number) → (results : List a) →
+                  Maybe (result : a ** AtResult index results result)
+numbered_result _ [] = Nothing
+numbered_result Z (result :: rest) = Just (result ** FirstResult)
+numbered_result (S n) (_ :: rest) = do
+  (result ** evidence) ← numbered_result n rest
+  pure (result ** NextResult evidence)
+
+data Move : {ed : Edition} → {origin : SearchOrigin ed} → {term : Text} →
+            (offered : Offer origin term) → Request → Passage ed → Type where
+  FromOffer : {origin : SearchOrigin ed} → {term : Text} →
+              {offered : Offer origin term} →
+              (result : Occurrence term (after_view origin)) →
+              AtResult n (choices offered) result →
+              Move offered (StartReading (S n)) (passage (passage_of (after_view origin) result))
+
+relocate : {origin : SearchOrigin ed} → {term : Text} → (offered : Offer origin term) → (request : Request) →
+           Maybe (target : Passage ed ** Move offered request target)
+relocate {origin} offered (StartReading (S n)) = do
+  (chosen ** evidence) ← numbered_result n (choices offered)
+  pure (passage (passage_of (after_view origin) chosen) ** FromOffer chosen evidence)
+relocate _ _ = Nothing
+
+-- The inclusion of the view, the pinned edition, the saved page and the
+-- requested action in these types prevents exchanging the following values.
+coast : Shown ReaderQuestions.aranda
+coast = Annotated shore [] Nothing
+
+hill : Shown ReaderQuestions.aranda
+hill = Annotated slope [] Nothing
+
+repeat_fixture : Shown ReaderQuestions.aranda
+repeat_fixture = Annotated (Printed "repeat fixture" "playa y playa") [] Nothing
+
+later_fixture : Shown ReaderQuestions.aranda
+later_fixture = Annotated (Printed "later fixture" "aparece otra playa") [] Nothing
+
+detour : SearchOrigin ReaderQuestions.aranda
+detour = AtView reading_place [coast] [hill, repeat_fixture, later_fixture]
+
+changed_view : SearchOrigin ReaderQuestions.aranda
+changed_view = AtView reading_place [hill] [repeat_fixture]
+
+different_bookmark : SearchOrigin ReaderQuestions.aranda
+different_bookmark = AtView slope [coast] [hill, repeat_fixture, later_fixture]
+
+novel_origin : SearchOrigin ReaderQuestions.conrad
+novel_origin = AtView (Printed "test bookmark" "trade") [] []
+
+failing "Mismatch between"
+  other_edition : Offer ForwardReading.detour "playa" → Offer ForwardReading.novel_origin "playa"
+  other_edition old = old
+
+failing "Mismatch between"
+  stale_results : Offer ForwardReading.detour "playa" → Offer ForwardReading.changed_view "playa"
+  stale_results found = found
+
+failing "Mismatch between"
+  stale_bookmark : Offer ForwardReading.detour "playa" → Offer ForwardReading.different_bookmark "playa"
+  stale_bookmark found = found
+
+failing "Mismatch between"
+  wrong_word : Offer ForwardReading.detour "playa" → Offer ForwardReading.detour "selva"
+  wrong_word found = found
+
+failing "Mismatch between"
+  search_changed_bookmark : Offer ForwardReading.detour "playa" →
+    SearchReply ForwardReading.detour "playa" ReaderQuestions.reading_place ReaderQuestions.slope
+  search_changed_bookmark found = Listed found
+
+failing "Mismatch between"
+  missing_second : AtResult 1 [ForwardReading.coast] ForwardReading.coast
+  missing_second = FirstResult
+
+failing "Mismatch between"
+  implicit_move : {found : Offer ForwardReading.detour "playa"} →
+                  Move found (StartReading 1) target → Move found SearchAgain target
+  implicit_move moved = moved
+
+parallel_coast : Shown ReaderQuestions.aranda
+parallel_coast = Annotated shore [] (Just shore_italian)
+
+bilingual_view : SearchOrigin ReaderQuestions.aranda
+bilingual_view = AtView reading_place [parallel_coast] [hill]
+
+shown_parallel : Subject ForwardReading.bilingual_view
+shown_parallel = ParallelShown parallel_coast Here shore_italian Refl
+
+failing "Mismatch between"
+  unavailable_comparison : Subject ForwardReading.detour
+  unavailable_comparison = ParallelShown coast Here shore_italian Refl
+
+reference_examples : Maybe (List (Text, Reference))
+reference_examples = do
+  first :: rest ← pure (occurrences "playa" (on_screen detour)) | [] ⇒ Nothing
+  let unbound : Subject ForwardReading.detour
+      unbound = DiscussedHere NoMention
+  let discussed : Subject ForwardReading.detour
+      discussed = DiscussedHere (Mentioned "playa" first rest)
+  pure [("unbound", resolve_again unbound),
+        ("discussed", resolve_again discussed),
+        ("parallel-shown", resolve_again shown_parallel)]
+
+reference_rows : Maybe (List Text)
+reference_rows = map (map (\(name, decision) ⇒ name ++ "\t" ++ reference_tag decision)) reference_examples
+
+verify_search : IO ()
+verify_search = do
+  let Just ["unbound\task-word", "discussed\tsearch-word", "parallel-shown\task-edition"] = reference_rows
+        | _ ⇒ exitFailure
+  let Nothing = search_term bilingual_view shown_parallel SearchAgain | _ ⇒ exitFailure
+  let Just expected_term = search_term detour (DiscussedHere NoMention) (parse_message "does playa occur again?")
+        | _ ⇒ exitFailure
+  let word :: rest = occurrences expected_term (on_screen detour) | [] ⇒ exitFailure
+  let Just again = search_term detour (DiscussedHere (Mentioned expected_term word rest)) (parse_message "does he use it again?")
+        | _ ⇒ exitFailure
+  let Nothing = search_term detour (DiscussedHere NoMention) SearchAgain | _ ⇒ exitFailure
+  let Listed offered = look_ahead detour again
+  let Just (first ** _) = relocate offered (parse_message "lee desde la primera") | _ ⇒ exitFailure
+  let Just (second ** _) = relocate offered (parse_message "read from the second one") | _ ⇒ exitFailure
+  let Just (third ** _) = relocate offered (parse_message "read from 3") | _ ⇒ exitFailure
+  let Nothing = relocate offered (parse_message "read from 4") | _ ⇒ exitFailure
+  let Nothing = relocate offered (parse_message "the second one in Italian?") | _ ⇒ exitFailure
+  let Nothing = relocate offered SearchAgain | _ ⇒ exitFailure
+  let Just (Listed following) = more_results offered (parse_message "más resultados") | _ ⇒ exitFailure
+  let Just (fourth ** _) = relocate following (parse_message "read from 1") | _ ⇒ exitFailure
+  let Nothing = more_results following MoreResults | _ ⇒ exitFailure
+  let Nothing = more_results offered (parse_message "next?") | _ ⇒ exitFailure
+  let Listed absent = look_ahead detour "playazo"
+  let Nothing = relocate absent (StartReading 1) | _ ⇒ exitFailure
+  let Just "playazo" = search_term detour (SearchedFor "playazo" absent) SearchAgain | _ ⇒ exitFailure
+  if length (choices offered) ≟ 3 && expected_term ≟ again && address first ≟ address slope &&
+     address second ≟ "repeat fixture" && address third ≟ address second && address fourth ≟ "later fixture"
+     then putStrLn "PASS typed search and explicit relocation"
+     else exitFailure
+
+main : IO ()
+main = do
+  arguments ← getArgs
+  case arguments of
+    [_, "check"] ⇒ verify_search
+    [_, "references"] ⇒ case reference_rows of
+      Just rows ⇒ traverse_ putStrLn rows
+      Nothing ⇒ exitFailure
+    [_, "grammar"] ⇒ traverse_ (\rule ⇒ putStrLn (grammar_row rule)) grammar
+    [_, "ordinals"] ⇒ traverse_ (\(name, value) ⇒ putStrLn (name ++ "\t" ++ show value)) ordinal_names
+    [_, "parse", message] ⇒ putStrLn (reply_tag (parse_message message))
+    _ ⇒ exitFailure
