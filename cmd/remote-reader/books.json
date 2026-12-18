@@ -42,5 +42,307 @@
     "source_git_blob_sha1":"ad35792f833eac9066b05471ed3d156ce6f246ca",
     "start_after":"inferno",
     "source_page":"https://standardebooks.org/ebooks/dante-alighieri/the-divine-comedy/henry-wadsworth-longfellow"
+  },
+  {
+    "id":"mines",
+    "title":"King Solomon’s Mines",
+    "author":"H. Rider Haggard",
+    "aliases":[
+      "King Solomon's Mines"
+    ],
+    "source_url":"https://raw.githubusercontent.com/GITenberg/King-Solomon-s-Mines_2166/8232708d69e4bcab1a8c871b4c8df6128a4ce0c1/2166.txt",
+    "source_git_blob_sha1":"6cf4ea6fab61c172459897e9bb92c70a4e50079f",
+    "start_after":"DEDICATION",
+    "source_page":"https://www.gutenberg.org/ebooks/2166",
+    "edition":"Cassell, 1907"
+  },
+  {
+    "id":"paine",
+    "title":"Common Sense",
+    "author":"Thomas Paine",
+    "aliases":[],
+    "source_url":"https://raw.githubusercontent.com/GITenberg/Common-Sense_147/83b86080b873e9ab3799ee3ff37ed208c10daa86/147-0.txt",
+    "source_git_blob_sha1":"cb0c5ecc80d1d64a1b95c39c459795c4bacb986e",
+    "start_after":"INTRODUCTION.",
+    "source_page":"https://www.gutenberg.org/ebooks/147",
+    "edition":"W. & T. Bradford, February 14, 1776"
+  },
+  {
+    "id":"taras",
+    "title":"Taras Bulba and Other Tales",
+    "author":"Nikolai Gogol",
+    "aliases":[
+      "Taras Bulba"
+    ],
+    "source_url":"https://raw.githubusercontent.com/GITenberg/Taras-Bulba-and-Other-Tales_1197/785be5a78d6f19483d6ca3f2d02092e3c8377399/1197-0.txt",
+    "source_git_blob_sha1":"39372f29036a4239c0439d1a0762f37ea6ce8cd6",
+    "start_after":"TARAS BULBA",
+    "source_page":"https://www.gutenberg.org/ebooks/1197",
+    "edition":"Project Gutenberg 1197"
+  },
+  {
+    "id":"prince",
+    "title":"The History of Mary Prince",
+    "author":"Mary Prince",
+    "aliases":[],
+    "source_url":"https://raw.githubusercontent.com/GITenberg/The-History-of-Mary-Prince-a-West-Indian-Slave_17851/ccdc16469518df74004f0880a15c6d16dcd43979/17851.txt",
+    "source_git_blob_sha1":"6f478d1c8b8a89bf15ac2b5218ebcce5e8653bcc",
+    "start_after":"(Related by herself.)",
+    "source_page":"https://www.gutenberg.org/ebooks/17851",
+    "edition":"London, 1831"
+  },
+  {
+    "id":"northup",
+    "title":"Twelve Years a Slave",
+    "author":"Solomon Northup",
+    "aliases":[],
+    "source_url":"https://raw.githubusercontent.com/GITenberg/Twelve-Years-a-Slave--13-Narrative-of-Solomon-Northup-a-Citizen-of-New-York-Kidnapped-in-Wash__45631/32f900ca484018defd85bf765f191ebe34cf671f/45631.txt",
+    "source_git_blob_sha1":"cd642fb9a859bb54b1f23def7f68ab9433cf1933",
+    "start_after":"NARRATIVE OF SOLOMON NORTHUP.",
+    "source_page":"https://www.gutenberg.org/ebooks/45631",
+    "edition":"Derby and Miller, 1853"
+  },
+  {
+    "id":"locke",
+    "title":"Second Treatise of Government",
+    "author":"John Locke",
+    "aliases":[],
+    "source_url":"https://raw.githubusercontent.com/GITenberg/Second-Treatise-of-Government_7370/ccf880caa69480d374c536bb6f506079d309aa5e/7370.txt",
+    "source_git_blob_sha1":"1d3da7f8c8acdfad62801ca173aa7f1de54ccce0",
+    "start_after":"CHAPTER. I.",
+    "source_page":"https://www.gutenberg.org/ebooks/7370",
+    "edition":"Project Gutenberg 7370"
+  },
+  {
+    "id":"hugo",
+    "title":"Napoleon the Little",
+    "author":"Victor Hugo",
+    "aliases":[],
+    "source_url":"https://raw.githubusercontent.com/GITenberg/Napoleon-the-Little_20580/30733e84c7be175dfb1d8e65fb8b9f38ddce48b9/20580.txt",
+    "source_git_blob_sha1":"88c1414ce1a02d31f717f92d36f37152804fe9c9",
+    "start_after":"DECEMBER 20, 1848",
+    "source_page":"https://www.gutenberg.org/ebooks/20580",
+    "edition":"Little, Brown, 1909"
+  },
+  {
+    "id":"engels",
+    "title":"The Condition of the Working-Class in England in 1844",
+    "author":"Friedrich Engels",
+    "aliases":[
+      "The Great Towns"
+    ],
+    "source_url":"https://www.gutenberg.org/cache/epub/17306/pg17306.txt",
+    "source_git_blob_sha1":"84e97030b97aecddbf89d71bbaeab3646ae86df0",
+    "start_after":"THE GREAT TOWNS.",
+    "source_page":"https://www.gutenberg.org/ebooks/17306",
+    "edition":"Florence Kelley Wischnewetzky"
+  },
+  {
+    "id":"federalist",
+    "title":"The Federalist Papers",
+    "author":"Alexander Hamilton, John Jay and James Madison",
+    "aliases":[
+      "The Federalist"
+    ],
+    "source_url":"https://raw.githubusercontent.com/GITenberg/The-Federalist-Papers_1404/7effe9c7518aa38e80f23664419a3e28b7993127/1404.txt",
+    "source_git_blob_sha1":"facb3256fe41a3d856ecc92e122c0ec59553e1aa",
+    "start_after":"FEDERALIST No. 1",
+    "source_page":"https://www.gutenberg.org/ebooks/1404",
+    "edition":"Project Gutenberg 1404"
+  },
+  {
+    "id":"stowe",
+    "title":"Uncle Tom’s Cabin",
+    "author":"Harriet Beecher Stowe",
+    "aliases":[
+      "Uncle Tom's Cabin"
+    ],
+    "source_url":"https://raw.githubusercontent.com/GITenberg/Uncle-Tom-s-Cabin_203/88272587e97c09eb25b32cf04fff83137fbde4a7/203-0.txt",
+    "source_git_blob_sha1":"15ec10be8f5d8ba185fbf6b08d46b08e3d87af4f",
+    "start_after":"In Which the Reader Is Introduced to a Man of Humanity",
+    "source_page":"https://www.gutenberg.org/ebooks/203",
+    "edition":"Project Gutenberg 203"
+  },
+  {
+    "id":"dubois",
+    "title":"The Souls of Black Folk",
+    "author":"W. E. B. Du Bois",
+    "aliases":[],
+    "source_url":"https://raw.githubusercontent.com/GITenberg/The-Souls-of-Black-Folk_408/3cea9665d80cf2b395bb7ed79e76d06459628aa0/408.txt",
+    "source_git_blob_sha1":"9faca4a7a2d747270fd9c87f3a8bfb4a9db8ed81",
+    "start_after":"The Lost and the Found",
+    "source_page":"https://www.gutenberg.org/ebooks/408",
+    "edition":"Project Gutenberg 408"
+  },
+  {
+    "id":"equiano",
+    "title":"The Interesting Narrative of the Life of Olaudah Equiano",
+    "author":"Olaudah Equiano",
+    "aliases":[],
+    "source_url":"https://www.gutenberg.org/cache/epub/15399/pg15399.txt",
+    "source_git_blob_sha1":"39f960de9e8549acb954161fbe63ffb35626bf13",
+    "start_after":"CHAPTER I.",
+    "source_page":"https://www.gutenberg.org/ebooks/15399",
+    "edition":"Project Gutenberg 15399"
+  },
+  {
+    "id":"douglass",
+    "title":"Narrative of the Life of Frederick Douglass, an American Slave",
+    "author":"Frederick Douglass",
+    "aliases":[],
+    "source_url":"https://raw.githubusercontent.com/GITenberg/Narrative-of-the-Life-of-Frederick-Douglass-an-American-Slave_23/2a7853fe25d271a1e10bc0e4e55982a313be9adc/23.txt",
+    "source_git_blob_sha1":"c47b7d5baa1a64000cefe7060f740d89904d8e82",
+    "start_after":"Douglass_, published in 1855 and 1881 respectively. He died in 1895.",
+    "source_page":"https://www.gutenberg.org/ebooks/23",
+    "edition":"Boston, 1845"
+  },
+  {
+    "id":"alcott",
+    "title":"Hospital Sketches",
+    "author":"Louisa May Alcott",
+    "aliases":[],
+    "source_url":"https://raw.githubusercontent.com/GITenberg/Hospital-Sketches_3837/08c4c6252967ab87b17849681e7a9d4a5b8c5a95/3837-0.txt",
+    "source_git_blob_sha1":"32c10688a5bae662bee0dbbae63fa49fd4f382c4",
+    "start_after":"OBTAINING SUPPLIES.",
+    "source_page":"https://www.gutenberg.org/ebooks/3837",
+    "edition":"Project Gutenberg 3837"
+  },
+  {
+    "id":"manifesto",
+    "title":"The Communist Manifesto",
+    "author":"Karl Marx and Friedrich Engels",
+    "aliases":[],
+    "source_url":"https://raw.githubusercontent.com/GITenberg/The-Communist-Manifesto_61/6890cd5387259416683ce7744f6cb55676413029/61.txt",
+    "source_git_blob_sha1":"6b77229ffcac25df8e97f9e8492cf5a8e08855db",
+    "start_after":"[From the English edition of 1888, edited by Friedrich Engels]",
+    "source_page":"https://www.gutenberg.org/ebooks/61",
+    "edition":"English edition of 1888"
+  },
+  {
+    "id":"apology",
+    "title":"Apology",
+    "author":"Plato",
+    "aliases":[],
+    "source_url":"https://raw.githubusercontent.com/GITenberg/Apology_1656/9d9e76f26b45c5de9c716d6ab5b3adaba175aec8/1656.txt",
+    "source_git_blob_sha1":"506c01c0f1a5fe2d8bb67fb2761ee50421ab98e3",
+    "start_after":"the Athenian public.",
+    "source_page":"https://www.gutenberg.org/ebooks/1656",
+    "edition":"Benjamin Jowett"
+  },
+  {
+    "id":"germinal",
+    "title":"Germinal",
+    "author":"Émile Zola",
+    "aliases":[],
+    "source_url":"https://www.gutenberg.org/cache/epub/56528/pg56528.txt",
+    "source_git_blob_sha1":"a51181f5889916177664a9aa84f74b1f15bfebad",
+    "start_after":"CHAPTER I",
+    "source_page":"https://www.gutenberg.org/ebooks/56528",
+    "edition":"Havelock Ellis"
+  },
+  {
+    "id":"yellow-wallpaper",
+    "title":"The Yellow Wallpaper",
+    "author":"Charlotte Perkins Gilman",
+    "aliases":[
+      "yellow"
+    ],
+    "source_url":"https://raw.githubusercontent.com/GITenberg/The-Yellow-Wallpaper_1952/ce7c5bc1a5cf0fe23bcb265545a900365dbae29c/1952-0.txt",
+    "source_git_blob_sha1":"2e37c144e0308909a09d163bc019909fe480e7ee",
+    "start_after":"By Charlotte Perkins Gilman",
+    "source_page":"https://www.gutenberg.org/ebooks/1952",
+    "edition":"Project Gutenberg 1952"
+  },
+  {
+    "id":"herodotus",
+    "title":"The History of Herodotus, Volume II",
+    "author":"Herodotus",
+    "aliases":[],
+    "source_url":"https://raw.githubusercontent.com/GITenberg/The-History-of-Herodotus---Volume-2_2456/fc8110d8d4de3ce097524112f5df3eb2a2f58ee5/2456.txt",
+    "source_git_blob_sha1":"906e2ca926d522f1e1f4f94f61a8d26a1bee9fec",
+    "start_after":"also reduced the people to slavery according to the commands of Dareios.",
+    "source_page":"https://www.gutenberg.org/ebooks/2456",
+    "edition":"G. C. Macaulay"
+  },
+  {
+    "id":"thucydides",
+    "title":"The History of the Peloponnesian War",
+    "author":"Thucydides",
+    "aliases":[],
+    "source_url":"https://raw.githubusercontent.com/GITenberg/The-History-of-the-Peloponnesian-War_7142/8ac7fb9505b3e36e3b07e167c55db38c9ff6dee9/7142.txt",
+    "source_git_blob_sha1":"b000ab433d69d2e552823fc8678097bd0a76c9b9",
+    "start_after":"experience for war.",
+    "source_page":"https://www.gutenberg.org/ebooks/7142",
+    "edition":"Richard Crawley"
+  },
+  {
+    "id":"anabasis",
+    "title":"Anabasis",
+    "author":"Xenophon",
+    "aliases":[],
+    "source_url":"https://raw.githubusercontent.com/GITenberg/Anabasis_1170/1af0bf6553dcb939f9061daa89a2e4b9f1b4c622/1170.txt",
+    "source_git_blob_sha1":"221abb66e97cdaf102cd45f02af27f3680126bff",
+    "start_after":"I.",
+    "source_page":"https://www.gutenberg.org/ebooks/1170",
+    "edition":"H. G. Dakyns"
+  },
+  {
+    "id":"hellenica",
+    "title":"Hellenica",
+    "author":"Xenophon",
+    "aliases":[
+      "Hellenika"
+    ],
+    "source_url":"https://raw.githubusercontent.com/GITenberg/Hellenica_1174/9994c1e543bc68a2ec0f8a5f34e874419f217dd3/1174.txt",
+    "source_git_blob_sha1":"e85d43628f4bcd682fd6227c9835b0b0abdecbe8",
+    "start_after":"{Kuprianos, Peri ton 'Ell}: p. 111.",
+    "source_page":"https://www.gutenberg.org/ebooks/1174",
+    "edition":"H. G. Dakyns"
+  },
+  {
+    "id":"philippic",
+    "title":"Third Philippic",
+    "author":"Demosthenes",
+    "aliases":[],
+    "source_url":"https://raw.githubusercontent.com/GITenberg/The-Public-Orations-of-Demosthenes-volume-2_9061/a3d733d497c4127c6daee75da73e47ac016b6d90/9061.txt",
+    "source_git_blob_sha1":"5112a3978aaf86aef36348a203ba04d41231e159",
+    "start_after":"not sufficient evidence to show.]",
+    "source_page":"https://www.gutenberg.org/ebooks/9061",
+    "edition":"Arthur Wallace Pickard"
+  },
+  {
+    "id":"iliad",
+    "title":"The Iliad",
+    "author":"Homer",
+    "aliases":[],
+    "source_url":"https://raw.githubusercontent.com/GITenberg/The-Iliad_2199/f12180f6352c763be11901f7ca6b04cb4737409e/2199.txt",
+    "source_git_blob_sha1":"b9f7149f7ce07678664d69cc40e8691bdee23531",
+    "start_after":"BOOK I",
+    "source_page":"https://www.gutenberg.org/ebooks/2199",
+    "edition":"Samuel Butler"
+  },
+  {
+    "id":"odyssey",
+    "title":"The Odyssey",
+    "author":"Homer",
+    "aliases":[],
+    "source_url":"https://raw.githubusercontent.com/GITenberg/The-Odyssey--13-Rendered-into-English-prose-for-the-use-of-those-who-cannot-read-the-original_1727/e8bd1a3c58a5833f2a0deeb9aa9ed8e307511d53/1727.txt",
+    "source_git_blob_sha1":"f73e1965a9880dd2eff3fd7b6fde2c146555edef",
+    "start_after":"Book I",
+    "source_page":"https://www.gutenberg.org/ebooks/1727",
+    "edition":"Samuel Butler"
+  },
+  {
+    "id":"atreus",
+    "title":"The House of Atreus",
+    "author":"Aeschylus",
+    "aliases":[
+      "Agamemnon"
+    ],
+    "source_url":"https://raw.githubusercontent.com/GITenberg/The-House-of-Atreus-Being-the-Agamemnon-the-Libation-bearers-and-the-Furies_8604/ccc8c8ebc318ddaf414ca99631e1cf019f8c5e82/8604.txt",
+    "source_git_blob_sha1":"735e9506ef97be825c3f07a3cb7b3f6a2cc3d45c",
+    "start_after":"AND THE FURIES OF AESCHYLUS",
+    "source_page":"https://www.gutenberg.org/ebooks/8604",
+    "edition":"E. D. A. Morshead"
   }
 ]

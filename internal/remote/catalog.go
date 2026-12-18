@@ -7,6 +7,8 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+
+	"github.com/isomorphisms/sms-book-reader/internal/sms"
 )
 
 const MaxPassageRunes = 240
@@ -77,12 +79,39 @@ func (c *Catalog) Find(s string) *Book {
 }
 
 func (c *Catalog) List() string {
-	var out strings.Builder
-	for i, b := range c.Books {
-		fmt.Fprintf(&out, "%d %s\n", i+1, b.Title)
+	return c.listFrom(1)
+}
+
+// #5 lists the shelf starting at book 5. The address is independent of a
+// reader's bookmark, so opening a shelf page never changes what 0 advances.
+func (c *Catalog) listFrom(first int) string {
+	if first < 1 || first > len(c.Books) {
+		first = 1
 	}
-	out.WriteString("Send a number. For Dante, try book and canto (4 5). 0 next, 00 reread, ? help.")
-	return out.String()
+	hint := "Send a number. # first page."
+	if first == 1 {
+		hint = "Send a number or 4 5 for Dante canto 5. 0 next, 00 reread, ? help."
+	}
+	var rows, page string
+	for n := first; n <= len(c.Books); n++ {
+		footer := hint
+		if n < len(c.Books) {
+			footer += fmt.Sprintf(" #%d more.", n+1)
+		}
+		book := c.Books[n-1]
+		title := strings.ReplaceAll(book.Title, "’", "'")
+		line := fmt.Sprintf("%d %s\n", n, title)
+		if sms.SegmentCount(rows+line+footer) > 1 {
+			if page == "" {
+				// Even a very long title has a short, selectable ASCII ID.
+				return fmt.Sprintf("%d %s\n%s", n, book.ID, footer)
+			}
+			break
+		}
+		rows += line
+		page = rows + footer
+	}
+	return page
 }
 
 func (c *Catalog) FindNumber(s string) *Book {

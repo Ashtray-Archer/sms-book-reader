@@ -118,7 +118,9 @@ func main() {
 			log.Fatal(err)
 		}
 	case "books":
-		fmt.Println(catalog.List())
+		for i, book := range catalog.Books {
+			fmt.Printf("%d %s\n", i+1, book.Title)
+		}
 	case "cache-books":
 		if len(args) != 1 {
 			usage()
