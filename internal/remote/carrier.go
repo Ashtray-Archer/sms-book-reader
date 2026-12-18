@@ -2,12 +2,14 @@ package remote
 
 import (
 	"context"
+	"errors"
+	"strings"
 
 	"github.com/isomorphisms/sms-book-reader/internal/sms"
 )
 
-// The visible part and unread bytes are saved with the inbound receipt. Keep
-// a book's reading position independent of any oversized lookup or footnote.
+// A comparison or footnote has no single source span. Keep it separate from
+// the reading sequence so returning to the book restores the exact SMS.
 type carrierPart struct {
 	Book      string `json:"book,omitempty"`
 	Source    string `json:"source,omitempty"`
@@ -20,76 +22,109 @@ func (p *carrierPart) matches(book, source string, position span) bool {
 	return p != nil && p.Book == book && p.Source == source && p.Passage == position
 }
 
-// Continue and reread use the same parsed actions as the book reader.
-func (s *Service) savedCarrierReply(st *State, act action) (string, bool) {
-	mark := st.Bookmarks[st.Current]
-	if st.Current != "" {
-		b := s.Catalog.byID[st.Current]
-		if b == nil || b.SourceBlob != mark.Source {
-			return "", false // Let the reader validate the bookmark against its edition.
-		}
+func (st *State) splitReply(text string) (string, string) {
+	if st.SingleSegment {
+		return sms.SingleSegmentPage(text)
 	}
-	part := st.CarrierAside
-	if !part.matches(st.Current, mark.Source, mark.focus()) || (act == advance && part.Remaining == "") {
-		// Reread during a cited lookup refers to the text in view. Next can
-		// return to an unfinished passage in the ordinary reading sequence.
-		if !mark.Carrier.matches(st.Current, mark.Source, mark.Page) || (act == repeat && mark.Preview != nil) {
-			return "", false
-		}
-		part = mark.Carrier
+	if !st.carrierSMS {
+		return text, ""
 	}
-	if act == repeat {
-		return part.Displayed, true
-	}
-	if part.Remaining == "" {
-		return "", false
-	}
-	if part == mark.Carrier {
-		st.CarrierAside = nil
-		if mark.Preview != nil {
-			st.Topic = nil
-			mark.Preview = nil
-			st.Bookmarks[st.Current] = mark
-		}
-	}
-	part.Displayed, part.Remaining = sms.CarrierPage(part.Remaining)
-	return part.Displayed, true
+	return sms.CarrierPage(text)
 }
 
 func (s *Service) carrierAnswer(ctx context.Context, st *State, input string) (string, error) {
 	_, cmd := commandText(input)
 	if act, _, ok := readingCommand(cmd); ok && (act == advance || act == repeat) {
-		if part, found := s.savedCarrierReply(st, act); found {
+		if part, found := s.savedAside(st, act); found {
 			return part, nil
 		}
 	}
-
 	answer, err := s.answer(ctx, st, input)
 	if err != nil {
 		return "", err
 	}
-	mark := st.Bookmarks[st.Current]
-	if !st.CarrierAside.matches(st.Current, mark.Source, mark.focus()) || st.readingReply {
-		st.CarrierAside = nil
-	}
-	if st.readingReply && st.readingAction == resume && mark.Carrier.matches(st.Current, mark.Source, mark.Page) {
-		return mark.Carrier.Displayed, nil
-	}
-
-	shown, remaining := sms.CarrierPage(answer)
-	if st.readingReply {
-		mark.Carrier = nil
-	}
+	// Reading pages already fit. Other long replies need a separate continuation.
+	shown, remaining := st.splitReply(answer)
 	if remaining != "" {
-		part := &carrierPart{Book: st.Current, Source: mark.Source, Passage: mark.focus(), Displayed: shown, Remaining: remaining}
-		if st.readingReply {
-			mark.Carrier = part
-		} else {
-			st.CarrierAside = part
-		}
-	}
-	if st.readingReply {
-		st.Bookmarks[st.Current] = mark
+		mark := st.Bookmarks[st.Current]
+		st.CarrierAside = &carrierPart{Book: st.Current, Source: mark.Source, Passage: mark.focus(), Displayed: shown, Remaining: remaining}
 	}
 	return shown, nil
+}
+
+func (s *Service) savedAside(st *State, act action) (string, bool) {
+	part := st.CarrierAside
+	mark := st.Bookmarks[st.Current]
+	if !part.matches(st.Current, mark.Source, mark.focus()) {
+		return "", false
+	}
+	if st.Current != "" {
+		book := s.Catalog.byID[st.Current]
+		if book == nil || book.SourceBlob != part.Source {
+			return "", false
+		}
+	}
+	if act == advance {
+		if part.Remaining == "" {
+			return "", false
+		}
+		part.Displayed, part.Remaining = st.splitReply(part.Remaining)
+	} else if st.SingleSegment && sms.SegmentCount(part.Displayed) > 1 {
+		// The reader changed budget while looking at a longer reply.
+		text := part.Displayed
+		if part.Remaining != "" {
+			text = strings.TrimSuffix(text, sms.MorePrompt) + part.Remaining
+		}
+		part.Displayed, part.Remaining = st.splitReply(text)
+	}
+	return part.Displayed, true
+}
+
+// Repeats and back/forward history use the same bytes as the original reply.
+// A narrower budget may subdivide one of those pages. In that case the new
+// remainder has to be read before any previously saved forward jump.
+func (m *bookmark) carrierReading(st *State, doc *document) string {
+	text := doc.body[m.Page.Start:m.Page.End]
+	if m.Through > m.Page.End {
+		text += sms.MorePrompt
+	}
+	shown, rest := st.splitReply(text)
+	if rest == "" {
+		return shown
+	}
+	if m.Through == 0 {
+		m.Through = m.Page.End
+	}
+	cut := m.Page.Start + len(text) - len(rest)
+	if len(m.Ahead) != 0 {
+		m.Ahead = pushPage(m.Ahead, readingPage{span{cut, m.Page.End}, m.Through})
+	}
+	m.Page.End = cut
+	return shown
+}
+
+// The old bookmark covered an entire passage, with the visible part and
+// unread suffix stored verbatim. Recover offsets against the pinned book,
+// even if today's splitter would choose a different line or word boundary.
+func (m *bookmark) migrateCarrierPage(b *Book, doc *document) error {
+	part := m.Carrier
+	m.Carrier = nil
+	if !part.matches(b.ID, b.SourceBlob, m.Page) {
+		return nil
+	}
+	text := part.Displayed
+	if part.Remaining != "" {
+		text = strings.TrimSuffix(text, sms.MorePrompt)
+	}
+	end := m.Page.End - len(part.Remaining)
+	visible := span{end - len(text), end}
+	if visible.Start < m.Page.Start || !doc.hasPassage(visible) ||
+		doc.body[visible.Start:end] != text || doc.body[end:m.Page.End] != part.Remaining {
+		return errors.New("saved SMS does not match this edition")
+	}
+	if visible.Start > m.Page.Start {
+		m.Trail = pushPage(m.Trail, readingPage{span{m.Page.Start, visible.Start}, m.Page.End})
+	}
+	m.Through, m.Page = m.Page.End, visible
+	return nil
 }

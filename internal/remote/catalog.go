@@ -17,16 +17,17 @@ var safeBookID = regexp.MustCompile(`^[a-z0-9-]{1,40}$`)
 var gitBlobID = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
 type Book struct {
-	Edition    string   `json:"edition,omitempty"`
-	ID         string   `json:"id"`
-	Title      string   `json:"title"`
-	Author     string   `json:"author"`
-	Aliases    []string `json:"aliases"`
-	SourceURL  string   `json:"source_url"`
-	SourceBlob string   `json:"source_git_blob_sha1"`
-	StartAfter string   `json:"start_after"`
-	SourcePage string   `json:"source_page"`
-	Format     string   `json:"format,omitempty"`
+	OpeningLabel string   `json:"opening_label,omitempty"`
+	Edition      string   `json:"edition,omitempty"`
+	ID           string   `json:"id"`
+	Title        string   `json:"title"`
+	Author       string   `json:"author"`
+	Aliases      []string `json:"aliases"`
+	SourceURL    string   `json:"source_url"`
+	SourceBlob   string   `json:"source_git_blob_sha1"`
+	StartAfter   string   `json:"start_after"`
+	SourcePage   string   `json:"source_page"`
+	Format       string   `json:"format,omitempty"`
 }
 
 type Catalog struct {
@@ -39,8 +40,8 @@ func ParseCatalog(raw []byte) (*Catalog, error) {
 	if err := json.Unmarshal(raw, &books); err != nil {
 		return nil, err
 	}
-	if len(books) == 0 || len(books) > 30 {
-		return nil, errors.New("expected 1-30 catalog books")
+	if len(books) == 0 || len(books) > 99 {
+		return nil, errors.New("expected 1-99 catalog books")
 	}
 	c := &Catalog{Books: books, byID: make(map[string]*Book)}
 	for i := range books {
@@ -49,8 +50,13 @@ func ParseCatalog(raw []byte) (*Catalog, error) {
 			!gitBlobID.MatchString(b.SourceBlob) || b.StartAfter == "" || c.byID[b.ID] != nil {
 			return nil, fmt.Errorf("incomplete/duplicate catalog entry %q", b.ID)
 		}
-		if b.Format != "" && b.Format != "aranda-infierno" && b.Format != "se-inferno" {
+		switch b.Format {
+		case "", "aranda-infierno", "se-inferno", "se-poem", "se-story":
+		default:
 			return nil, fmt.Errorf("unknown text format for %q", b.ID)
+		}
+		if b.OpeningLabel != strings.Join(strings.Fields(b.OpeningLabel), " ") {
+			return nil, fmt.Errorf("invalid opening label for %q", b.ID)
 		}
 		u, err := url.Parse(b.SourceURL)
 		if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" ||
@@ -59,6 +65,9 @@ func ParseCatalog(raw []byte) (*Catalog, error) {
 		}
 		c.byID[b.ID] = b
 	}
+	if sms.SegmentCount(c.List()) > 1 {
+		return nil, errors.New("shorten the opening shelf to one SMS")
+	}
 	return c, nil
 }
 
@@ -66,7 +75,7 @@ func (c *Catalog) Find(s string) *Book {
 	s = normalized(s)
 	for i := range c.Books {
 		b := &c.Books[i]
-		if s == normalized(b.ID) || s == normalized(b.Title) {
+		if s == normalized(b.ID) || s == normalized(b.Title) || (b.OpeningLabel != "" && s == normalized(b.OpeningLabel)) {
 			return b
 		}
 		for _, alias := range b.Aliases {
@@ -79,16 +88,30 @@ func (c *Catalog) Find(s string) *Book {
 }
 
 func (c *Catalog) List() string {
-	return c.listFrom(1)
+	// A work can be available by number without being recommended on entry.
+	// Keep the keypad numbers printed on older reading lists usable.
+	if len(c.Books) == 0 {
+		return ""
+	}
+	var rows strings.Builder
+	for i, book := range c.Books {
+		if book.OpeningLabel != "" {
+			fmt.Fprintf(&rows, "%d %s\n", i+1, book.OpeningLabel)
+		}
+	}
+	if rows.Len() == 0 {
+		return c.listFrom(1)
+	}
+	return rows.String() + "Pick one. 0 next 00 repeat 000 back #1 all ? help"
 }
 
 // #5 lists the shelf starting at book 5. The address is independent of a
 // reader's bookmark, so opening a shelf page never changes what 0 advances.
 func (c *Catalog) listFrom(first int) string {
 	if first < 1 || first > len(c.Books) {
-		first = 1
+		return c.List()
 	}
-	hint := "Send a number. # first page."
+	hint := "Send a number. # picks."
 	if first == 1 {
 		hint = "Send a number or 4 5 for Dante canto 5. 0 next, 00 reread, ? help."
 	}

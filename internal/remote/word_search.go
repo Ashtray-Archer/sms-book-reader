@@ -87,11 +87,16 @@ func (d *document) shownSpelling(focus span, term string) string {
 	if hits := d.wordOccurrences(focus, term, 1); len(hits) != 0 {
 		return d.body[hits[0].Start:hits[0].End]
 	}
-	folded := searchable(term)
+	// Only restore missing accents. Never discard an accent the reader
+	// actually typed or confuse punctuation such as ox-hides and ox'hides.
+	typed := strings.ToLower(canonicalApostrophe(term))
+	if typed != strings.Map(keypadLetter, typed) {
+		return ""
+	}
 	var spelling string
 	for hit := range d.sourceWords(focus) {
 		word := d.body[hit.Start:hit.End]
-		if searchable(word) != folded {
+		if strings.Map(keypadLetter, canonicalApostrophe(word)) != typed {
 			continue
 		}
 		if spelling != "" && !strings.EqualFold(canonicalApostrophe(spelling), canonicalApostrophe(word)) {
@@ -123,7 +128,7 @@ func (d *document) wordTurn(b *Book, st *State, mark *bookmark, act action, quer
 		if word != "" {
 			st.Topic = &wordTopic{Book: b.ID, Source: b.SourceBlob, Page: mark.Page, Focus: focus, Word: word}
 		}
-		if note, ok := d.notes(focus, query); ok {
+		if note, ok := d.notes(b, focus, query); ok {
 			return note
 		}
 		if word != "" {

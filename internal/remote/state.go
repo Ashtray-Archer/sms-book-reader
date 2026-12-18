@@ -22,8 +22,8 @@ type Receipt struct {
 }
 
 type State struct {
-	readingReply  bool // true while rendering the selected reading passage
-	readingAction action
+	carrierSMS    bool                // Set only for the current request.
+	SingleSegment bool                `json:"single_segment,omitempty"`
 	CarrierAside  *carrierPart        `json:"carrier_aside,omitempty"`
 	Current       string              `json:"current,omitempty"`
 	Positions     map[string]int      `json:"positions,omitempty"` // previous format, migrated when that book is opened
@@ -40,12 +40,29 @@ type span struct {
 }
 
 type bookmark struct {
-	Carrier *carrierPart `json:"carrier,omitempty"`
-	Source  string       `json:"source"`
-	Page    span         `json:"page"`
-	Trail   []span       `json:"trail,omitempty"`
-	Ahead   []span       `json:"ahead,omitempty"`
-	Preview *span        `json:"preview,omitempty"` // a cited lookup, separate from the reading place
+	Carrier *carrierPart  `json:"carrier,omitempty"` // migrated from the original multipart reader
+	Source  string        `json:"source"`
+	Page    span          `json:"page"`
+	Through int           `json:"through,omitempty"`
+	Trail   []readingPage `json:"trail,omitempty"`
+	Ahead   []readingPage `json:"ahead,omitempty"`
+	Preview *span         `json:"preview,omitempty"` // a cited lookup, separate from the reading place
+}
+
+// Only the displayed bytes form a page. Through, when present, is the end
+// of its longer sentence, stanza or requested range. Old {start,end} entries
+// decode as complete pages. History stores offsets, never whole text copies.
+type readingPage struct {
+	span
+	Through int `json:"through,omitempty"`
+}
+
+func (m bookmark) position() readingPage {
+	return readingPage{m.Page, m.Through}
+}
+
+func (m *bookmark) setPosition(page readingPage) {
+	m.Page, m.Through = page.span, page.Through
 }
 
 type Store struct {
