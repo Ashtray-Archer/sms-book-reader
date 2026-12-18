@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"unicode"
 	"unicode/utf8"
 )
@@ -20,10 +21,12 @@ type unit struct {
 }
 
 type document struct {
-	body      string
-	units     []unit
-	legacy    []span // old 240-character page indices, including chapter headings
-	footnotes map[string]string
+	body        string
+	units       []unit
+	legacy      []span // old 240-character page indices, including chapter headings
+	footnotes   map[string]string
+	wordOffsets sync.Once
+	wordsBefore []int
 }
 
 type pace int
@@ -117,12 +120,41 @@ func (d *document) oldPage(index int) (span, bool) {
 
 var noteID = regexp.MustCompile("^[[]([0-9]+)[]] ")
 var noteRef = regexp.MustCompile("[[]([0-9]+)[]]")
+var trailingNote = regexp.MustCompile(`\[[0-9]+\]$`)
+
+// Nostromo restarts at CHAPTER ONE in every part. Keep the part number in
+// citations, without adding any heading bytes to the bookmarked text.
+func partLabel(heading string) string {
+	fields := strings.Fields(heading)
+	if len(fields) >= 2 && fields[0] == "PART" {
+		return "PART " + fields[1]
+	}
+	return ""
+}
+
+func chapterLabel(part, heading string) string {
+	if part != "" && strings.HasPrefix(heading, "CHAPTER ") {
+		return part + " / " + heading
+	}
+	return heading
+}
+
+func openingPart(linesBeforeChapter []string) string {
+	// Use the adjacent heading, not an earlier part in the contents.
+	for i := len(linesBeforeChapter) - 1; i >= 0; i-- {
+		if strings.TrimSpace(linesBeforeChapter[i]) != "" {
+			return partLabel(linesBeforeChapter[i])
+		}
+	}
+	return ""
+}
 
 func parseDocument(raw []byte, book *Book) (*document, error) {
 	if !utf8.Valid(raw) {
 		return nil, errors.New("source is not UTF-8")
 	}
-	if book.Format == "se-inferno" {
+	switch book.Format {
+	case "se-inferno":
 		return parseSEInferno(raw, book.StartAfter)
 	}
 	lines := strings.Split(strings.ReplaceAll(string(raw), "\r\n", "\n"), "\n")
@@ -148,9 +180,13 @@ func parseDocument(raw []byte, book *Book) (*document, error) {
 	doc := &document{footnotes: make(map[string]string)}
 	var body strings.Builder
 	section := book.StartAfter
+	var part string
 	canto := 1
 	if aranda {
 		section = "Canto 1"
+	} else if strings.HasPrefix(section, "CHAPTER ") {
+		part = openingPart(lines[:start-1])
+		section = chapterLabel(part, section)
 	}
 	for i := start; i < len(lines); {
 		if strings.TrimSpace(lines[i]) == "" {
@@ -184,7 +220,10 @@ func parseDocument(raw []byte, book *Book) (*document, error) {
 			// A heading can share a paragraph with the following sentence.
 			header := rows[0]
 			if strings.HasPrefix(header, "CHAPTER ") || strings.HasPrefix(header, "PART ") {
-				section = header
+				if strings.HasPrefix(header, "PART ") {
+					part = partLabel(header)
+				}
+				section = chapterLabel(part, header)
 				rows = rows[1:]
 				paragraph = strings.Join(rows, " ")
 				removed = len(legacyParagraph) - len(paragraph)
@@ -286,7 +325,7 @@ func literaryUnits(text string, offset int, verse bool) []unit {
 		}
 		end := len(text)
 		for i, r := range text {
-			if unicode.IsSpace(r) && endsSentence(text[:i]) {
+			if unicode.IsSpace(r) && endsSentence(text[:i], text[i:]) {
 				end = i
 				break
 			}
@@ -297,24 +336,42 @@ func literaryUnits(text string, offset int, verse bool) []unit {
 	return units
 }
 
-func endsSentence(prefix string) bool {
+func endsSentence(prefix, rest string) bool {
 	word := prefix[strings.LastIndexByte(prefix, ' ')+1:]
+	// Aranda prints some markers after the stop ("Cardenal.[10]").
+	if strings.HasSuffix(word, "]") {
+		word = trailingNote.ReplaceAllString(word, "")
+	}
 	word = strings.TrimRight(word, "\"'”’»)]")
-	if word == "" {
+	if word == "" || strings.IndexByte(".!?", word[len(word)-1]) < 0 {
 		return false
 	}
-	switch word[len(word)-1] {
-	case '!', '?':
-		return true
-	case '.':
-		switch strings.ToLower(word) {
-		case "mr.", "mrs.", "ms.", "dr.", "st.", "sr.", "sra.", "d.", "e.g.", "i.e.":
-			return false
-		}
-		// A character's initial belongs with the following surname.
-		front := word[:len(word)-1]
-		initial, n := utf8.DecodeRuneInString(front)
-		return len(front) != n || !unicode.IsUpper(initial)
+	next, _ := utf8.DecodeRuneInString(strings.TrimLeftFunc(rest, unicode.IsSpace))
+	// Keep spaced ellipses together and keep dialogue with its attribution:
+	// “Why made?” inquired Giorgio, gravely.
+	if next == '.' || (unicode.IsLower(next) && (word == "." || strings.HasSuffix(prefix, "”"))) {
+		return false
 	}
-	return false
+	if !strings.HasSuffix(word, ".") {
+		return true
+	}
+	if word == "." && strings.Trim(prefix, ". “\"‘'") == "" {
+		return false // a quotation opening with an ellipsis
+	}
+	return !isAbbreviation(word)
+}
+
+func isAbbreviation(word string) bool {
+	// A title can immediately follow an opening quote or dash, as in
+	// “Mr. Decoud--Mr. Scarfe.”
+	word = word[strings.LastIndexByte(word, '-')+1:]
+	word = strings.TrimLeft(word, "\"'“‘«([")
+	switch strings.ToLower(word) {
+	case "mr.", "mrs.", "ms.", "dr.", "st.", "sta.", "sr.", "sra.", "d.", "e.g.", "i.e.":
+		return true
+	}
+	// A character's initial belongs with the following surname.
+	front := strings.TrimSuffix(word, ".")
+	initial, n := utf8.DecodeRuneInString(front)
+	return len(front) == n && unicode.IsUpper(initial)
 }
