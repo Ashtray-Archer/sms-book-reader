@@ -8,6 +8,10 @@ import (
 
 func (s *Service) answer(ctx context.Context, st *State, original string) (string, error) {
 	raw, cmd := commandText(original)
+	if number, ok := strings.CutPrefix(cmd, "#"); ok {
+		first, _ := strconv.Atoi(strings.TrimSpace(number))
+		return s.Catalog.listFrom(first), nil
+	}
 	if raw == "?" || cmd == "help" || cmd == "ayuda" {
 		if st.Current == "" {
 			return s.Catalog.List(), nil
@@ -15,7 +19,7 @@ func (s *Service) answer(ctx context.Context, st *State, original string) (strin
 		return help(st.Current), nil
 	}
 	switch cmd {
-	case "", "book", "books", "libros", "list", "catalog", "library", "#", "show books", "show me books", "what books do you have", "what books are available":
+	case "", "book", "books", "libros", "list", "catalog", "library", "show books", "show me books", "what books do you have", "what books are available":
 		return s.Catalog.List(), nil
 	case "edition", "source", "edicion", "edición":
 		if b := s.Catalog.byID[st.Current]; b != nil {

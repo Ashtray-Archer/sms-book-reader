@@ -1,6 +1,6 @@
 # Reading by text
 
-Text `#` to list four books. Each number stays with its edition. Send `4 5` or `BOOK 4 5` to start the English *Inferno* at canto V in one exchange. Send `0` for the next tercet. Canto numbers work the same way in the Spanish edition, book 3.
+Text `#` for the first four books. Follow the number after the hash (for example, `#5`) for the next shelf page. Each number stays with its edition. Send `4 5` or `BOOK 4 5` to start the English *Inferno* at canto V in one exchange. Send `0` for the next tercet. Canto numbers work the same way in the Spanish edition, book 3.
 
 Say `read Infierno` or `quiero leer el libro 2`. The reply is the opening in Aranda y Sanjuán’s Spanish, or the passage you last read in that book. Say `siguiente` or `keep reading` for the next passage. Returning later with `pick up where I left off` rereads your saved passage. Each book keeps its own place. A new reader can send `hi` for the numbered shelf. `#` brings it back at any time.
 
@@ -68,7 +68,42 @@ From a checkout with Go 1.23 or later, run `go run ./cmd/remote-reader`. This sh
 
 For a separate test reader, use `go run ./cmd/remote-reader chat example`. The single-message interface is `go run ./cmd/remote-reader message example '0'`. Both use the same handler and bookmarks as HTTP. The default state directory is `~/.local/state/sms-book-reader/remote`. Set `SMS_READER_HOME` to choose its parent.
 
-Run `go run ./cmd/remote-reader cache-books` with the same `SMS_READER_HOME` as the service to fetch, verify and parse all four editions before accepting texts. It prints the verified source identity for each edition and creates no reader records. With an empty cache, the first selection downloads its pinned edition over HTTPS. The reader verifies its Git blob before writing a private local cache. Later visits can use that cache offline. The catalog also includes the Gutenberg editions of [Nostromo](https://www.gutenberg.org/ebooks/2021) and [Alice’s Adventures in Wonderland](https://www.gutenberg.org/ebooks/11).
+Run `go run ./cmd/remote-reader cache-books` with the same `SMS_READER_HOME` as the service to fetch, verify and parse all 30 editions before accepting texts. It prints the verified source identity for each edition and creates no reader records. With an empty cache, the first selection downloads its pinned edition over HTTPS. The reader verifies its Git blob before writing a private local cache. Later visits can use that cache offline. The catalog also includes the Gutenberg editions of [Nostromo](https://www.gutenberg.org/ebooks/2021) and [Alice’s Adventures in Wonderland](https://www.gutenberg.org/ebooks/11).
+
+## History reading lists
+
+Text `6` or `READ paine` to open *Common Sense*. Text `EDITION` to check the translation or printing. Course pages and editor introductions may differ. Some selections begin at the first assigned passage. The opening position for each is recorded in [the catalog](cmd/remote-reader/books.json).
+
+| Key | Command | Text and source |
+| --- | --- | --- |
+| 5 | `READ mines` | [King Solomon’s Mines](https://www.gutenberg.org/ebooks/2166) |
+| 6 | `READ paine` | [Common Sense](https://www.gutenberg.org/ebooks/147) |
+| 7 | `READ taras` | [Taras Bulba and Other Tales](https://www.gutenberg.org/ebooks/1197) |
+| 8 | `READ prince` | [The History of Mary Prince](https://www.gutenberg.org/ebooks/17851) |
+| 9 | `READ northup` | [Twelve Years a Slave](https://www.gutenberg.org/ebooks/45631) |
+| 10 | `READ locke` | [Second Treatise of Government](https://www.gutenberg.org/ebooks/7370) |
+| 11 | `READ hugo` | [Napoleon the Little](https://www.gutenberg.org/ebooks/20580) |
+| 12 | `READ engels` | [The Condition of the Working-Class in England in 1844](https://www.gutenberg.org/ebooks/17306) |
+| 13 | `READ federalist` | [The Federalist Papers](https://www.gutenberg.org/ebooks/1404) |
+| 14 | `READ stowe` | [Uncle Tom’s Cabin](https://www.gutenberg.org/ebooks/203) |
+| 15 | `READ dubois` | [The Souls of Black Folk](https://www.gutenberg.org/ebooks/408) |
+| 16 | `READ equiano` | [The Interesting Narrative of the Life of Olaudah Equiano](https://www.gutenberg.org/ebooks/15399) |
+| 17 | `READ douglass` | [Narrative of the Life of Frederick Douglass, an American Slave](https://www.gutenberg.org/ebooks/23) |
+| 18 | `READ alcott` | [Hospital Sketches](https://www.gutenberg.org/ebooks/3837) |
+| 19 | `READ manifesto` | [The Communist Manifesto](https://www.gutenberg.org/ebooks/61) |
+| 20 | `READ apology` | [Apology](https://www.gutenberg.org/ebooks/1656) |
+| 21 | `READ germinal` | [Germinal](https://www.gutenberg.org/ebooks/56528) |
+| 22 | `READ yellow-wallpaper` | [The Yellow Wallpaper](https://www.gutenberg.org/ebooks/1952) |
+| 23 | `READ herodotus` | [The History of Herodotus, Volume II](https://www.gutenberg.org/ebooks/2456) |
+| 24 | `READ thucydides` | [The History of the Peloponnesian War](https://www.gutenberg.org/ebooks/7142) |
+| 25 | `READ anabasis` | [Anabasis](https://www.gutenberg.org/ebooks/1170) |
+| 26 | `READ hellenica` | [Hellenica](https://www.gutenberg.org/ebooks/1174) |
+| 27 | `READ philippic` | [Third Philippic](https://www.gutenberg.org/ebooks/9061) |
+| 28 | `READ iliad` | [The Iliad](https://www.gutenberg.org/ebooks/2199) |
+| 29 | `READ odyssey` | [The Odyssey](https://www.gutenberg.org/ebooks/1727) |
+| 30 | `READ atreus` | [The House of Atreus](https://www.gutenberg.org/ebooks/8604) |
+
+Use `go run ./cmd/remote-reader books` for the unpaged catalog. After caching, `SMS_READER_HISTORY=1 SMS_READER_COMPLETE_CACHE="$SMS_READER_HOME/remote" go test -count=1 ./internal/remote` checks all 26 additions offline when SMS_READER_HOME is set. It opens each edition, advances and goes back, then resumes by keypad number.
 
 ## SMS transport
 
@@ -88,7 +123,7 @@ Bookmarks and cited lookups identify byte ranges in the normalized, pinned editi
 
 `go test -race ./...` exercises keypad and conversational input, whole reading units, cited lookups, exact back/forward replay, the translation layers, footnotes, restart, migration, retries and HTTP ingress. `go vet ./...` checks the packages. `SMS_READER_LIVE=1 go test -run TestLive -v ./internal/remote` verifies the four complete book sources plus the aligned Italian and working Spanish against the pinned reading project.
 
-To read all four books from start to finish through signed test callbacks, run `SMS_READER_COMPLETE=1 go test -count=1 -v -run "^TestCompleteBooksThroughSMS$" ./internal/remote`. The test compares replies with checksums derived from the source texts. Set `SMS_READER_COMPLETE_CACHE` to a cache directory containing `books/` to run offline. The test creates fresh reader state and sends no messages over a carrier.
+To read the original four books from start to finish through signed test callbacks, run `SMS_READER_COMPLETE=1 go test -count=1 -v -run "^TestCompleteBooksThroughSMS$" ./internal/remote`. The test compares replies with checksums derived from the source texts. Set `SMS_READER_COMPLETE_CACHE` to a cache directory containing `books/` to run offline. The test creates fresh reader state and sends no messages over a carrier.
 
 ## The contextual grammar
 
