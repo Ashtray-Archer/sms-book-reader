@@ -41,11 +41,16 @@ func TestCompleteBooksThroughSMS(t *testing.T) {
 	// numbered notes and illustration labels. Fold whitespace to one space.
 	// For Longfellow, preserve the XHTML verse lines and stanza breaks, omit
 	// linked note numbers, and exclude the preface and canto headings.
+	// For Doyle, flatten the 259 <p> elements in document order including
+	// letters, remove word joiners and fold whitespace. For Frost, take just
+	// the selected article's displayed lines, separated by single newlines.
 	for _, book := range []completeReading{
 		{"1", "nostromo", "In the time of Spanish rule", "his conquests of treasure and love.", "80c8ceb284a50344e9010bbcfa4a627b43c98e7961c1aad35112860fb95b872c"},
 		{"2", "alice", "Alice was beginning to get very tired", "and the happy summer days.", "b63d7c0b6be441fbda636eee36a8f603e8a6af9acea9725e75ffd219f2978980"},
 		{"3", "infierno", "A la mitad del viaje de nuestra vida", "volver a ver las estrellas.", "8490f4c2dd2890660deb6077540c8f4989849bde4b8ff9e0c3d4f06adbaf0b7a"},
 		{"4", "inferno-longfellow", "Midway upon the journey of our life", "Thence we came forth to rebehold the stars.", "b85ced0ca79c183986707626ef36ed8a36b54553a50dc7a9fda170b2e5e3580b"},
+		{"31", "holmes", "To Sherlock Holmes she is always the woman.", "the honourable title of the woman.", "109db3533af263ef32611d4b0cbf75e06864693d4455a7fa4d3b4adaa2944c6d"},
+		{"32", "frost", "Mary sat musing on the lamp-flame at the table", "“Dead,” was all he answered.", "2b829e615922954cfa2e78e8a7b7103aee9694031745ad375827876390ee5352"},
 	} {
 		for _, mode := range []string{"normal", "single"} {
 			t.Run(book.id+"/"+mode, func(t *testing.T) {
@@ -92,7 +97,11 @@ func (book completeReading) verify(t *testing.T, reader *Service, single bool) {
 		t.Fatal("reader stopped before the expected closing words")
 	}
 	text := strings.Join(pages, "\n\n")
-	if book.id != "inferno-longfellow" {
+	switch book.id {
+	case "inferno-longfellow": // Preserve the verse and stanza breaks above.
+	case "frost":
+		text = strings.ReplaceAll(text, "\n\n", "\n")
+	default:
 		text = strings.Join(strings.Fields(text), " ")
 	}
 	if got := fmt.Sprintf("%x", sha256.Sum256([]byte(text))); got != book.sha256 {

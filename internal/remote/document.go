@@ -156,6 +156,10 @@ func parseDocument(raw []byte, book *Book) (*document, error) {
 	switch book.Format {
 	case "se-inferno":
 		return parseSEInferno(raw, book.StartAfter)
+	case "se-story":
+		return parseSEStory(raw, book.StartAfter)
+	case "se-poem":
+		return parseSEPoem(raw, book.StartAfter)
 	}
 	lines := strings.Split(strings.ReplaceAll(string(raw), "\r\n", "\n"), "\n")
 	aranda := book.Format == "aranda-infierno"

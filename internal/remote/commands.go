@@ -48,7 +48,7 @@ func (s *Service) readerControl(st *State, raw, cmd string) (string, bool) {
 	}
 	if raw == "?" || cmd == "help" || cmd == "ayuda" {
 		if st.Current == "" {
-			return "Text # for the shelf. Send a number or READ and a title. Try 1 for Nostromo or 4 5 for Dante canto 5. Text 1 SMS to limit reply length.", true
+			return "Text # for picks or #1 for all books. Send a number or READ and a title. Try 1 for Nostromo or 4 5 for Dante canto 5. Text 1 SMS to limit reply length.", true
 		}
 		return help(st.Current), true
 	}
@@ -159,7 +159,7 @@ func (s *Service) studyQuestion(ctx context.Context, st *State, original, raw, c
 }
 
 func help(current string) string {
-	keys := "0 next, 00 reread, 000 back, # books. WHERE place, EDITION source. 1 SMS limits replies."
+	keys := "0 next, 00 reread, 000 back, # picks, #1 all. WHERE place, EDITION source. 1 SMS limits replies."
 	switch current {
 	case "nostromo":
 		return keys + " Text 1 2 1 for part 2, chapter 1. Try FIND SILVER AHEAD."

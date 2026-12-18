@@ -1,6 +1,7 @@
 [
   {
     "id":"nostromo",
+    "opening_label":"Nostromo",
     "title":"Nostromo",
     "author":"Joseph Conrad",
     "aliases":["nostromo a tale of the seaboard"],
@@ -21,10 +22,11 @@
   },
   {
     "id":"infierno",
+    "opening_label":"Infierno (Spanish)",
     "title":"Infierno",
     "author":"Dante Alighieri",
     "edition":"Aranda y Sanjuán",
-    "aliases":["dante", "mi dante", "mi-dante", "inferno", "el infierno", "libro 2", "el libro 2"],
+    "aliases":["dante", "mi dante", "mi-dante", "inferno", "el infierno", "libro 2", "el libro 2", "dante in spanish", "spanish inferno"],
     "format":"aranda-infierno",
     "source_url":"https://raw.githubusercontent.com/walnut-burgundy/mi-Dante/40a1a17e9ad358d44300c0f4ebdb8e43444017e4/traducciones/Manuel-Aranda-y-Sanjuan/Infierno.txt",
     "source_git_blob_sha1":"dbc7381127a6021f6324e8c87eb47f79f9a7faaf",
@@ -33,6 +35,7 @@
   },
   {
     "id":"inferno-longfellow",
+    "opening_label":"Inferno (English)",
     "title":"Inferno (English)",
     "author":"Dante Alighieri",
     "edition":"Henry Wadsworth Longfellow",
@@ -344,5 +347,31 @@
     "start_after":"AND THE FURIES OF AESCHYLUS",
     "source_page":"https://www.gutenberg.org/ebooks/8604",
     "edition":"E. D. A. Morshead"
+  },
+  {
+    "id":"holmes",
+    "opening_label":"Sherlock Holmes",
+    "title":"A Scandal in Bohemia",
+    "author":"Arthur Conan Doyle",
+    "edition":"The Adventures of Sherlock Holmes (Standard Ebooks)",
+    "aliases":["sherlock holmes", "sherlock", "scandal in bohemia", "doyle"],
+    "format":"se-story",
+    "source_url":"https://raw.githubusercontent.com/standardebooks/arthur-conan-doyle_the-adventures-of-sherlock-holmes/c01033faf1a518ce2d24cc1bfa0f7b96c6a370a4/src/epub/text/a-scandal-in-bohemia.xhtml",
+    "source_git_blob_sha1":"34a97fe3a74a668b7fb28a954734e60e921bf6cc",
+    "start_after":"a-scandal-in-bohemia",
+    "source_page":"https://standardebooks.org/ebooks/arthur-conan-doyle/the-adventures-of-sherlock-holmes"
+  },
+  {
+    "id":"frost",
+    "opening_label":"Frost, The Death of the Hired Man",
+    "title":"The Death of the Hired Man",
+    "author":"Robert Frost",
+    "edition":"North of Boston (Standard Ebooks)",
+    "aliases":["hired man", "the hired man", "death of the hired man", "death of a hired man", "robert frost"],
+    "format":"se-poem",
+    "source_url":"https://raw.githubusercontent.com/standardebooks/robert-frost_north-of-boston/1d782dcbc0bff98496cdc28c9f9ead89e2f70a9b/src/epub/text/north-of-boston.xhtml",
+    "source_git_blob_sha1":"2218c4d8b7eb199de07c233f06b93056f38267bf",
+    "start_after":"the-death-of-the-hired-man",
+    "source_page":"https://standardebooks.org/ebooks/robert-frost/north-of-boston"
   }
 ]
