@@ -17,8 +17,9 @@ jobs:
       - run: go vet ./...
       - run: go build -trimpath -o remote-reader ./cmd/remote-reader
       - run: ./remote-reader books
-      - name: Read all four complete editions through signed callbacks
+      - name: Read six complete texts through signed callbacks in both SMS modes
         if: github.event_name == 'workflow_dispatch'
         env:
           SMS_READER_COMPLETE: "1"
-        run: go test -count=1 -v -run '^TestCompleteBooksThroughSMS$' ./internal/remote
+          SMS_READER_COMPLETE_CACHE: ${{ runner.temp }}/reader-editions
+        run: go test -count=1 -v -run '^Test(CompleteBooksThroughSMS|NostromoAndDanteByKeypad|HiredManExchanges)$' ./internal/remote
