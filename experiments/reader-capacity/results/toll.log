@@ -1,0 +1,40 @@
+=== RUN   TestCompleteBooksThroughSMS
+=== RUN   TestCompleteBooksThroughSMS/nostromo/normal
+    complete_books_test.go:115: 6453 passages, 6457 text-bearing replies, 12062 estimated segments
+=== RUN   TestCompleteBooksThroughSMS/nostromo/single
+    complete_books_test.go:115: 6453 passages, 11369 text-bearing replies, 11369 estimated segments
+=== RUN   TestCompleteBooksThroughSMS/alice/normal
+    complete_books_test.go:115: 1117 passages, 1117 text-bearing replies, 2294 estimated segments
+=== RUN   TestCompleteBooksThroughSMS/alice/single
+    complete_books_test.go:115: 1117 passages, 2275 text-bearing replies, 2275 estimated segments
+=== RUN   TestCompleteBooksThroughSMS/infierno/normal
+    complete_books_test.go:115: 1393 passages, 1394 text-bearing replies, 3657 estimated segments
+=== RUN   TestCompleteBooksThroughSMS/infierno/single
+    complete_books_test.go:115: 1393 passages, 3635 text-bearing replies, 3635 estimated segments
+=== RUN   TestCompleteBooksThroughSMS/inferno-longfellow/normal
+    complete_books_test.go:115: 1596 passages, 1596 text-bearing replies, 2512 estimated segments
+=== RUN   TestCompleteBooksThroughSMS/inferno-longfellow/single
+    complete_books_test.go:115: 1596 passages, 2607 text-bearing replies, 2607 estimated segments
+=== RUN   TestCompleteBooksThroughSMS/holmes/normal
+    complete_books_test.go:115: 442 passages, 442 text-bearing replies, 728 estimated segments
+=== RUN   TestCompleteBooksThroughSMS/holmes/single
+    complete_books_test.go:115: 442 passages, 694 text-bearing replies, 694 estimated segments
+=== RUN   TestCompleteBooksThroughSMS/frost/normal
+    complete_books_test.go:115: 43 passages, 43 text-bearing replies, 123 estimated segments
+=== RUN   TestCompleteBooksThroughSMS/frost/single
+    complete_books_test.go:115: 43 passages, 137 text-bearing replies, 137 estimated segments
+--- PASS: TestCompleteBooksThroughSMS (13.09s)
+    --- PASS: TestCompleteBooksThroughSMS/nostromo/normal (2.86s)
+    --- PASS: TestCompleteBooksThroughSMS/nostromo/single (4.49s)
+    --- PASS: TestCompleteBooksThroughSMS/alice/normal (0.41s)
+    --- PASS: TestCompleteBooksThroughSMS/alice/single (0.88s)
+    --- PASS: TestCompleteBooksThroughSMS/infierno/normal (0.67s)
+    --- PASS: TestCompleteBooksThroughSMS/infierno/single (1.45s)
+    --- PASS: TestCompleteBooksThroughSMS/inferno-longfellow/normal (0.74s)
+    --- PASS: TestCompleteBooksThroughSMS/inferno-longfellow/single (1.08s)
+    --- PASS: TestCompleteBooksThroughSMS/holmes/normal (0.19s)
+    --- PASS: TestCompleteBooksThroughSMS/holmes/single (0.26s)
+    --- PASS: TestCompleteBooksThroughSMS/frost/normal (0.02s)
+    --- PASS: TestCompleteBooksThroughSMS/frost/single (0.04s)
+PASS
+ok  	github.com/isomorphisms/sms-book-reader/internal/remote	13.095s

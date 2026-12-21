@@ -1,0 +1,4 @@
+ok  	github.com/isomorphisms/sms-book-reader	0.007s
+ok  	github.com/isomorphisms/sms-book-reader/cmd/remote-reader	0.007s
+ok  	github.com/isomorphisms/sms-book-reader/internal/remote	0.319s
+ok  	github.com/isomorphisms/sms-book-reader/internal/sms	0.005s

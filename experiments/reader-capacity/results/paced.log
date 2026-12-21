@@ -1,0 +1,6 @@
+ VmHWM:	    7356 kB VmRSS:	    7356 kB
+case workers turns seconds rps p50_ms p95_ms p99_ms max_ms segments
+disk 1 1 0.096 10.4 95.98 95.98 95.98 95.98 2
+new 16 512 0.240 2132.7 5.42 23.78 28.20 43.07 1024
+125/sec 7500 elapsed 1m0.02611105s p50 p95 p99 max 5.582861ms 86.642534ms 251.686703ms 409.285349ms
+ VmHWM:	   20332 kB VmRSS:	   19492 kB
