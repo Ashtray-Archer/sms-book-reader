@@ -1,0 +1,22 @@
+test_crash_after_send (test_gateway.Tests.test_crash_after_send) ... ok
+test_delete_fails_after_save (test_gateway.Tests.test_delete_fails_after_save) ... ok
+test_duplicate_and_distinct_repeat (test_gateway.Tests.test_duplicate_and_distinct_repeat) ... ok
+test_empty_and_excess (test_gateway.Tests.test_empty_and_excess) ... ok
+test_exhaustion (test_gateway.Tests.test_exhaustion) ... ok
+test_failed_report (test_gateway.Tests.test_failed_report) ... ok
+test_filters (test_gateway.Tests.test_filters) ... ok
+test_http_retry_in_order (test_gateway.Tests.test_http_retry_in_order) ... ok
+test_misdirection (test_gateway.Tests.test_misdirection) ... ok
+test_more_than_reader_history (test_gateway.Tests.test_more_than_reader_history) ... ok
+test_part_boundaries (test_gateway.Tests.test_part_boundaries) ... ok
+test_preparation_retry (test_gateway.Tests.test_preparation_retry) ... ok
+test_report (test_gateway.Tests.test_report) ... ok
+test_safe_setup (test_gateway.Tests.test_safe_setup) ... ok
+test_stop_cancels_pending_and_survives_restart (test_gateway.Tests.test_stop_cancels_pending_and_survives_restart) ... ok
+test_uncertain (test_gateway.Tests.test_uncertain) ... ok
+test_wrapped_reference (test_gateway.Tests.test_wrapped_reference) ... ok
+
+----------------------------------------------------------------------
+Ran 17 tests in 0.650s
+
+OK

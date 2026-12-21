@@ -1,0 +1,65 @@
+# A private SMS book gateway
+
+US feasibility review, 20 December 2026. Drop the cmd/modem-gateway directory into the reader checkout or use it independently. This is an offline-tested pilot for a dedicated line and a few known readers. No Twilio account, SDK, webhook, public modem listener or SIM extraction is needed.
+
+The design follows [Ashtray-Archer/sms-book-reader #3, Follow a word through the book by text](https://github.com/Ashtray-Archer/sms-book-reader/pull/3) at 7b36a7b08acf8c884abba8b161ded656656bd65d. See the [Go handler](https://github.com/Ashtray-Archer/sms-book-reader/blob/7b36a7b08acf8c884abba8b161ded656656bd65d/internal/sms/http.go) and [transport contract](https://github.com/Ashtray-Archer/sms-book-reader/blob/7b36a7b08acf8c884abba8b161ded656656bd65d/REMOTE_READER.md#sms-transport). No reader changes required.
+
+## Where it runs
+
+| Route | At a location with cellular coverage | On Hetzner | Main cost or constraint |
+|---|---|---|---|
+| USB modem and local reader | Powered Linux host, modem, activated SIM, antenna, ModemManager, gateway and reader. HTTP over numeric loopback. | Nothing required. | Equipment, power, plan, maintenance. Local books can work through a WAN outage if already cached. |
+| Remote modem, recommended pilot | Same modem and Linux gateway. The gateway opens outbound HTTPS over ordinary internet, including wired broadband. | TLS termination, authenticated reader, books, bookmarks and backups. | Same radio limits plus WAN outages. No incoming connection through home NAT. |
+| Remote Android | Powered phone, active subscription, reception and a dedicated SMS app with persistent local queue, network access and necessary SMS permissions. | Same HTTP service. | Reuses a phone. Requires separate app development, reboot recovery and testing of background limits and SIM selection. |
+| Carrier enterprise connection | The carrier supplies all gateway radios. Only the readers need handsets. | Approved SMPP client or API connector, durable queue, receipt processing and reader. | Provisioning, sender approval, possible minimum spend, number rental and per-part charges. Negotiate reach and peak capacity. |
+
+A USB stick near the owner works with a server abroad because only the small HTTP conversation crosses the internet. A normal cloud VM cannot register a SIM by knowing its number or ICCID. The ICCID here guards against using the wrong SIM. The modem handles network registration. Keep D-Bus, serial ports and modem management local.
+
+Android can receive [SMS broadcasts](https://developer.android.com/reference/android/provider/Telephony.Sms.Intents) and use [SmsManager](https://developer.android.com/reference/android/telephony/SmsManager) for multipart sending and separate per-part sent and delivery callbacks. Bind to the intended subscription. Test permissions, process death, doze, incoming concatenation and reboot before considering this equivalent.
+
+## What to establish with a carrier
+
+1. Ask specifically for automated, user-initiated book replies from a modem on the proposed plan. Get the allowed traffic, daily and burst limits, segment charges in each direction and opt-out requirements in writing. [T-Mobile terms](https://www.t-mobile.com/responsibility/legal/terms-and-conditions) restrict unattended applications absent explicit plan permission. An inbound request does not settle the rate-plan question. Check the exact agreement for any other operator.
+2. Require a publicly textable US number, two-way SMS with ordinary phones across networks, and permission for the proposed hardware. Verify whether the number can be ported in and later out, who controls the account and what happens to voice and existing texts. [Verizon's agreement](https://www.verizon.com/support/customer-agreement/) limits subscriber rights in the number to applicable porting rights. A port may terminate the old service. Do not assume simultaneous routing to a phone and an API. A dedicated number keeps unrelated messages away from the gateway.
+3. Reject data-only or API-only SIMs for this route. [1NCE US](https://www.1nce.com/en-us/1nce-connect/features/sim-cards/iot-sim-card-us) lists $14 connectivity plus $1 SIM, 250 SMS over ten years. Its [MT documentation](https://help.1nce.com/docs/connectivity-services/connectivity-services-sms-services/sms-services-mt-sms/) excludes phone-to-SIM texting.
+4. Check the exact [IMEI](https://www.t-mobile.com/commerce/bring-your-own-phone), module SKU, carrier firmware, local LTE bands, antenna and power supply. An LTE data connection alone proves little. Confirm LTE SMS including IMS where required, incoming and outgoing 3GPP text, timestamp, reassembly, Unicode and status reports with the actual firmware. Require ModemManager to expose Modem.Messaging, SimIdentifier and Sms properties. A hotspot that exposes only Ethernet will not work here.
+5. For direct service ask for both mobile-originated requests and mobile-terminated replies, cross-carrier coverage, delivery receipts, retransmission rules, campaign registration, keywords, sender portability, allowed content and pricing. [AT&T's published API](https://developer.att.com/sms) requires special permission and describes short-code sending to US AT&T subscribers. That leaves nationwide two-way routing unproven. [US Short Code Registry](https://www.usshortcodes.com/learn-more/faqs/) lists $500/month for a random code before connectivity. A registered 10DLC provider is an alternative if direct terms are unavailable. [Telnyx](https://support.telnyx.com/en/articles/3679260-frequently-asked-questions-about-10dlc) describes brand-level T-Mobile caps from 2,000 to 200,000 per day for standard campaigns. Confirm current tiers, units and fees for the actual use case.
+
+## Capacity and cost
+
+This worker sleeps two seconds after a poll and stops after one successful submission. Its ideal ceiling is 43,200 successful logical replies/day before polling, HTTP, storage and radio time. This is a software limit, not measured RF performance. At 1,000 readers × 100 turns/day, demand averages 1.16 inbound requests/s and 1.16 replies/s. Three outbound segments per reply require 3.47 outbound parts/s on average, plus inbound traffic and bursts. One pilot worker cannot do that. For a public service size the contract for peak parts/s, daily volume and queue age. Measure p95 request-to-submit time, delivery lag, rejection rate and oldest outstanding turn separately from reader benchmarks.
+
+For a modem budget monthly service + hardware amortization + electricity + broadband/server increment + overages. A constant 5 W load at $0.20/kWh costs $0.72 per 30 days. Use a written quote for an approved plan. As a separate benchmark, [Telnyx US local pricing](https://telnyx.com/pricing/messaging) lists $0.004 per inbound or outbound SMS part plus carrier fees. At 3 million turns/month, one part each way costs $24,000 base. One in and three out costs $48,000 base. Add carrier surcharges, number and campaign fees, taxes and registration. These are illustrative provider list rates, not a direct carrier quote.
+
+[Encoding](https://developers.sinch.com/docs/sms/resources/message-info/character-support) matters for books. Standard GSM-7 gives 160 septets or typically 153 per concatenated part. Extension characters such as ^ cost two. Unicode commonly allows 70 or 67 UTF-16 units. A curly quotation mark in 160 otherwise plain characters can increase one SMS to three. Feed one exact reply on stdin to parts.py to estimate encoding, units and parts. A trailing newline counts. Header size, modem encoding and non-BMP support can change results. Never transliterate the book silently.
+
+## Offline verification
+
+Run /usr/bin/python3 -B -m unittest discover -s /absolute/path/to/cmd/modem-gateway -v on Linux with Python 3.11+ and PyGObject. tests.txt records the run. The tests intercept the bus connection before opening it, exercise GLib variants with simulated modem responses and start a local HTTP fixture on 127.0.0.1. No hardware, real Go reader, running ModemManager, system bus, carrier account or paid message participates. The fixture implements the relevant HTTP contract and duplicate caching. Verify against the actual Go service before radio acceptance.
+
+## Deployment reference for a later authorized pilot
+
+There is no automatic startup. Running gateway.py without --live exits. Enabling it can consume existing SMS, delete processed messages and incur charges. Start with an empty dedicated inbox, consented test numbers, a private persistent directory, monitored storage and a restricted service account. Ensure the modem is already enabled, registered and accessible under local D-Bus policy. Keep the service environment private.
+
+| Setting | Meaning |
+|---|---|
+| SMS_GATEWAY_ICCID | Expected 18–22 digit SIM identifier. The state subdirectory is scoped to its digest. |
+| SMS_BOOK_HTTP_TOKEN | Same nonempty bearer secret as the reader. Exclude it from logs. |
+| --state | Absolute path on a private local filesystem with atomic rename, locking and fsync. |
+| --modem | Numeric ModemManager index. Check again after a replug. |
+| --allow | Repeat for each consenting E.164 sender including +. Exact matching only. |
+| --url | HTTPS endpoint ending in /inbound or http://127.0.0.1:8788/inbound for local service. No redirects. |
+| --live | Explicit permission to operate the configured modem. Omit during offline evaluation. |
+
+Keep the Go reader bound to loopback behind TLS or a private tunnel. Restrict ingress to the gateway. Use one gateway per line and no other writers for these senders. SMS origin is not proof of identity. The allowlist limits exposure and does not authenticate the person.
+
+## Recovery and limits
+
+* [List and state](https://www.freedesktop.org/software/ModemManager/api/latest/gdbus-org.freedesktop.ModemManager1.Modem.Messaging.html) determine which messages are complete. Incomplete, unsupported, untimestamped and unknown senders stay on the modem. Monitor capacity. The worker saves each accepted request to turns.tsv before deleting its modem copy. Local state includes phone numbers and book text. Protect backups, avoid spreadsheets that evaluate formulas and retain the deduplication history.
+* The ID hashes line, sender, normalized service-centre second and exact body. Slot numbers and D-Bus paths can change. Identical requests from one sender in the same second collapse. Distinct timestamps count as new turns. No universally unique carrier ID is exposed here. The worker sorts each batch by timestamp and object index. Late arrivals can still be out of order.
+* The reader accepts up to 4096 bytes, remembers 32 IDs per sender and supplies at most one logical reply. Invalid destination, multiple replies, invalid payloads and permanent HTTP errors are held. Null or empty outbound arrays end silently. The worker persists the reply before modem creation. Temporary HTTP failures and creation failures back off from two seconds with eight attempts per stage. A pending turn blocks later requests from that sender. STOP and common opt-outs suppress queued and future replies permanently for this pilot. No automatic START or campaign compliance service is included.
+* A crash in sending or lost Send result becomes uncertain. Inspect the modem and carrier records before deciding whether to retry. Never replay blindly. Successful Send with SENT state means submitted. A [status report](https://www.freedesktop.org/software/ModemManager/doc/1.24.2/ModemManager/gdbus-org.freedesktop.ModemManager1.Sms.html) must uniquely match sender and reference. Reused references stay unresolved. Code zero confirms only the last PDU, 32–63 may be temporary, 64–127 are terminal failures. Missing reports remain unconfirmed. No automatic resend after submission. A failed delivery can leave the bookmark advanced. A new 00 request repeats the displayed passage.
+* For manual recovery stop the worker and back up the journal. Inspect phase, attempts, due, reference and report. Resolve a held request only after correcting the cause. With a TSV-aware editor preserve the ID and original body, set attempts and due to 0 and restore received for HTTP or queued for an already saved reply. For uncertain sends use queued only on proof of non-submission. If confirmed sent, mark submitted and record the reference if known. Keep unresolved cases paused. Review stale modem objects after a crash. Never delete the journal to clear a queue.
+* The private pilot rewrites its entire journal at each change. It deliberately retains history, and reference wrapping reduces receipt coverage over time. Use indexed durable storage, a retention design, per-part provider IDs, campaign controls and independent workers for larger installations.
+
+A later hardware acceptance run should compare actual reader responses to handset text across carriers, verify repeated 0 and 00 commands, Unicode boundaries, DLR availability, WAN loss, power interruption, SIM mismatch, opt-out and billed segment counts. No live acceptance was attempted.
