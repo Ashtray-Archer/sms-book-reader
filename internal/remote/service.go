@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"strings"
 
 	"github.com/isomorphisms/sms-book-reader/internal/sms"
 )
@@ -58,6 +57,11 @@ func (s *Service) Handle(ctx context.Context, in sms.Inbound) ([]sms.Outbound, e
 	if err != nil {
 		return nil, err // do not advance if remote retrieval or storage fails
 	}
+	if st.sourceReply.End > st.sourceReply.Start {
+		mark := st.Bookmarks[st.Current]
+		mark.remember(st.sourceReply)
+		st.Bookmarks[st.Current] = mark
+	}
 	if in.ID != "" {
 		st.Recent = append(st.Recent, Receipt{ID: in.ID, CarrierSMS: in.CarrierSMS, BodyHash: bodyHash, Reply: answer})
 		if len(st.Recent) > maxReceipts {
@@ -92,6 +96,10 @@ const (
 	readResult
 	ordinalParallel
 	moreResults
+	chooseWordUse
+	suggestWords
+	pictureRequest
+	passageQuestion
 )
 
 func (s *Service) turn(ctx context.Context, st *State, bookID string, act action, size pace, query string) (string, error) {
@@ -107,6 +115,9 @@ func (s *Service) turn(ctx context.Context, st *State, bookID string, act action
 		return "", fmt.Errorf("%w; bookmark unchanged: %v", sms.ErrUpstream, err)
 	}
 	mark, found := st.Bookmarks[b.ID]
+	if found && mark.Source == b.SourceBlob && len(mark.Delivered) == 0 {
+		doc.recoverDeliveries(b, &mark)
+	}
 	if act == restart {
 		found = false
 	} else if found {
@@ -118,10 +129,17 @@ func (s *Service) turn(ctx context.Context, st *State, bookID string, act action
 		if !found {
 			return "", errors.New("invalid bookmark from the previous reader")
 		}
+		if doc.hasPassage(doc.legacy[old]) {
+			mark.remember(doc.legacy[old]) // former word-wrapped reply; headings can map to empty spans
+		}
 	}
 	if !found {
 		first, _ := doc.next(0, size) // parseDocument requires a nonempty edition
-		mark = bookmark{Page: first}
+		fresh := bookmark{Page: first}
+		if mark.Source == b.SourceBlob {
+			fresh.Delivered = mark.Delivered
+		}
+		mark = fresh
 	}
 	var target span
 	if act == preview || act == readCanto {
@@ -140,7 +158,13 @@ func (s *Service) turn(ctx context.Context, st *State, bookID string, act action
 	var reply string
 	atEnd := false
 	switch act {
-	case wordQuestion, searchWord, readResult, ordinalParallel, moreResults:
+	case suggestWords, pictureRequest, passageQuestion:
+		st.CarrierAside = nil
+		reply = doc.studyReply(b, st, mark, act, query)
+	case wordQuestion, chooseWordUse, searchWord, readResult, ordinalParallel, moreResults:
+		// A new question supersedes an unfinished lookup, while the reading
+		// cursor stays available for "go on".
+		st.CarrierAside = nil
 		reply = doc.wordTurn(b, st, &mark, act, query)
 	case resume:
 		mark.Preview = nil
@@ -217,6 +241,7 @@ func (s *Service) turn(ctx context.Context, st *State, bookID string, act action
 	case location:
 		return doc.place(b, p), nil
 	case preview:
+		st.sourceReply = p
 		return doc.reference(b, p) + "\n\n" + doc.body[p.Start:p.End], nil
 	case italian, workingVersion, compareVersions:
 		text, translated := doc.versions(b, p, act)
@@ -230,6 +255,7 @@ func (s *Service) turn(ctx context.Context, st *State, bookID string, act action
 	default:
 		st.readingReply = mark.Preview == nil
 		st.readingAction = act
-		return strings.TrimSpace(doc.body[p.Start:p.End]), nil
+		st.sourceReply = doc.trimmedRange(p)
+		return doc.body[st.sourceReply.Start:st.sourceReply.End], nil
 	}
 }

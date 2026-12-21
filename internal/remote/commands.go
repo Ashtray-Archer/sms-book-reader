@@ -4,6 +4,7 @@ import (
 	"context"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 func (s *Service) answer(ctx context.Context, st *State, original string) (string, error) {
@@ -35,6 +36,11 @@ func (s *Service) answer(ctx context.Context, st *State, original string) (strin
 		}
 		return "I’ll keep your place.", nil
 	}
+	question := strings.HasSuffix(raw, "?") || strings.HasPrefix(raw, "?") || strings.HasPrefix(raw, "¿")
+	// The bare NOTE command shows annotations. NOTE? asks about the noun.
+	if st.Current != "" && question && cmd == "note" {
+		return s.turn(ctx, st, st.Current, wordQuestion, usual, cmd)
+	}
 	if act, size, ok := readingCommand(cmd); ok {
 		return s.turn(ctx, st, st.Current, act, size, "")
 	}
@@ -63,6 +69,12 @@ func (s *Service) answer(ctx context.Context, st *State, original string) (strin
 	}
 	if cantoRequest.MatchString(cmd) {
 		return s.turn(ctx, st, st.Current, preview, usual, cmd)
+	}
+	if st.Topic != nil && len(st.Topic.Choices) > 0 && len(cmd) == 1 && strings.Contains(choiceLetters, cmd) {
+		return s.turn(ctx, st, st.Current, chooseWordUse, usual, cmd)
+	}
+	if act, query, ok := vocabularyRequest(cmd); ok {
+		return s.turn(ctx, st, st.Current, act, usual, query)
 	}
 	intent := parseContextIntent(original)
 	switch intent.Kind {
@@ -93,8 +105,7 @@ func (s *Service) answer(ctx context.Context, st *State, original string) (strin
 			return s.turn(ctx, st, st.Current, wordQuestion, usual, note)
 		}
 	}
-	question := strings.HasSuffix(raw, "?") || strings.HasPrefix(raw, "?") || strings.HasPrefix(raw, "¿")
-	if question && readingWord(cmd) {
+	if question && wholeWord(cmd) && strings.IndexFunc(cmd, unicode.IsLetter) >= 0 {
 		return s.turn(ctx, st, st.Current, wordQuestion, usual, cmd)
 	}
 	// Some glossary headings are full phrases, e.g. "solitaria playa".
@@ -107,8 +118,14 @@ func (s *Service) answer(ctx context.Context, st *State, original string) (strin
 				return s.turn(ctx, st, st.Current, annotation, usual, note)
 			}
 		}
+		if !explicitNote {
+			return s.turn(ctx, st, st.Current, passageQuestion, usual, cmd)
+		}
 		st.Topic = nil
-		return "No reading note for that question. Which word or numbered note do you mean?", nil
+		return "Which word or numbered note do you mean?", nil
+	}
+	if strings.HasPrefix(cmd, "tell me about ") || strings.HasPrefix(cmd, "why ") {
+		return s.turn(ctx, st, st.Current, passageQuestion, usual, cmd)
 	}
 	st.Topic = nil
 	return "Would you like to keep reading, see that passage again, or ask about a word?", nil
@@ -117,6 +134,8 @@ func (s *Service) answer(ctx context.Context, st *State, original string) (strin
 func help(current string) string {
 	keys := "0 next, 00 reread, B back, # books. WHERE gives your place. EDITION gives the source."
 	switch current {
+	case "nostromo":
+		return "NEXT or GO ON. AGAIN rereads. B back. BOOKS for titles. WHERE for place. EDITION for source. Try gig?, WORDS HERE, WORDS CHAPTERS 1-4, or FIND gig AHEAD."
 	case "infierno":
 		return keys + " CANTO 5 looks up a canto. READ FROM CANTO 5 starts there. IT for Italian."
 	case "inferno-longfellow":

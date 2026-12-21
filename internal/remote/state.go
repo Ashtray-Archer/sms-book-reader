@@ -24,6 +24,7 @@ type Receipt struct {
 type State struct {
 	readingReply  bool // true while rendering the selected reading passage
 	readingAction action
+	sourceReply   span                // edition bytes at the end of this outgoing reading reply
 	CarrierAside  *carrierPart        `json:"carrier_aside,omitempty"`
 	Current       string              `json:"current,omitempty"`
 	Positions     map[string]int      `json:"positions,omitempty"` // previous format, migrated when that book is opened
@@ -40,12 +41,13 @@ type span struct {
 }
 
 type bookmark struct {
-	Carrier *carrierPart `json:"carrier,omitempty"`
-	Source  string       `json:"source"`
-	Page    span         `json:"page"`
-	Trail   []span       `json:"trail,omitempty"`
-	Ahead   []span       `json:"ahead,omitempty"`
-	Preview *span        `json:"preview,omitempty"` // a cited lookup, separate from the reading place
+	Carrier   *carrierPart `json:"carrier,omitempty"`
+	Delivered []span       `json:"delivered,omitempty"` // newest returned edition ranges first
+	Source    string       `json:"source"`
+	Page      span         `json:"page"`
+	Trail     []span       `json:"trail,omitempty"`
+	Ahead     []span       `json:"ahead,omitempty"`
+	Preview   *span        `json:"preview,omitempty"` // a cited lookup, separate from the reading place
 }
 
 type Store struct {

@@ -12,6 +12,7 @@ type carrierPart struct {
 	Book      string `json:"book,omitempty"`
 	Source    string `json:"source,omitempty"`
 	Passage   span   `json:"passage"`
+	Text      *span  `json:"text,omitempty"` // edition span at the end of a reading reply
 	Displayed string `json:"displayed"`
 	Remaining string `json:"remaining,omitempty"`
 }
@@ -38,7 +39,14 @@ func (s *Service) savedCarrierReply(st *State, act action) (string, bool) {
 		}
 		part = mark.Carrier
 	}
+	var text span
+	if part.Text != nil {
+		text = *part.Text
+	} else if part == mark.Carrier {
+		text = mark.Page // ordinary reading cursor from before text spans were saved
+	}
 	if act == repeat {
+		st.sourceReply = text.returnedPrefix(part.Remaining)
 		return part.Displayed, true
 	}
 	if part.Remaining == "" {
@@ -46,13 +54,14 @@ func (s *Service) savedCarrierReply(st *State, act action) (string, bool) {
 	}
 	if part == mark.Carrier {
 		st.CarrierAside = nil
+		st.Topic = nil
 		if mark.Preview != nil {
-			st.Topic = nil
 			mark.Preview = nil
 			st.Bookmarks[st.Current] = mark
 		}
 	}
 	part.Displayed, part.Remaining = sms.CarrierPage(part.Remaining)
+	st.sourceReply = text.returnedPrefix(part.Remaining)
 	return part.Displayed, true
 }
 
@@ -73,6 +82,7 @@ func (s *Service) carrierAnswer(ctx context.Context, st *State, input string) (s
 		st.CarrierAside = nil
 	}
 	if st.readingReply && st.readingAction == resume && mark.Carrier.matches(st.Current, mark.Source, mark.Page) {
+		st.sourceReply = st.sourceReply.returnedPrefix(mark.Carrier.Remaining)
 		return mark.Carrier.Displayed, nil
 	}
 
@@ -82,6 +92,10 @@ func (s *Service) carrierAnswer(ctx context.Context, st *State, input string) (s
 	}
 	if remaining != "" {
 		part := &carrierPart{Book: st.Current, Source: mark.Source, Passage: mark.focus(), Displayed: shown, Remaining: remaining}
+		if st.sourceReply.End > st.sourceReply.Start {
+			full := st.sourceReply
+			part.Text = &full
+		}
 		if st.readingReply {
 			mark.Carrier = part
 		} else {
@@ -91,5 +105,6 @@ func (s *Service) carrierAnswer(ctx context.Context, st *State, input string) (s
 	if st.readingReply {
 		st.Bookmarks[st.Current] = mark
 	}
+	st.sourceReply = st.sourceReply.returnedPrefix(remaining)
 	return shown, nil
 }

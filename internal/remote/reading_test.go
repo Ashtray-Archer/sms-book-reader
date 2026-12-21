@@ -166,7 +166,10 @@ func TestKeypadConversation(t *testing.T) {
 	if got := say("otra"); !strings.HasPrefix(got, "Versión de trabajo\n") || !strings.Contains(got, "ladera desierta") {
 		t.Fatal(got)
 	}
-	if got := say("playa?"); !strings.Contains(got, "ladera") {
+	if got := say("playa?"); !strings.Contains(got, "solitaria «playa»") || !strings.Contains(got, "llegar a la «playa»") {
+		t.Fatal(got)
+	}
+	if got := say("x"); !strings.Contains(got, "ladera") {
 		t.Fatal(got)
 	}
 	say("0")
@@ -222,7 +225,7 @@ func TestQuotingAWordDoesNotTurnEveryQuestionIntoAGloss(t *testing.T) {
 		t.Fatal(got)
 	}
 	say("playa?")
-	if got := say("Why does he put the word playa after solitaria?"); !strings.Contains(got, "Which word") || strings.Contains(got, "riva") {
+	if got := say("Why does he put the word playa after solitaria?"); !strings.Contains(got, "passage question") || strings.Contains(got, "riva") {
 		t.Fatal(got)
 	}
 	if got := say("does he use it again?"); !strings.Contains(got, "Which word") {

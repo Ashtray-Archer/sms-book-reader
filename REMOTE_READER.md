@@ -11,9 +11,11 @@ Say `read Infierno` or `quiero leer el libro 2`. The reply is the opening in Ara
 | `show me the previous passage`, `back`, `B` | Go back in the reading sequence. `Next` then replays the exact passage you saw. |
 | `show me canto I, verses 13–30` | Look up a cited passage while keeping your reading place. |
 | `pick up where I left off` | Return to the saved reading passage after a lookup or an interruption. `Next` goes directly to the next reading passage. |
-| `what does piélago mean?`, `playa?` | Vocabulary or an edition note when one is available for the passage in view. |
+| `gig?`, `what does piélago mean?` | Look up the named word in the recent passages returned to this reader in this edition. Distinct readings can offer short quotations with letter choices. |
+| `words here`, `words chapters 1-4` | Suggest up to three measured spellings and one unlisted spelling from the requested span in *Nostromo*. |
+| `picture of an oleander?` | Return a botanical illustration link. After `oleander?`, `what does it look like?` also works. |
 | `the second one in Italian?` | Italian lines aligned with the second occurrence of the last word discussed in the Spanish passage. |
-| `does he use it again?`, `does playa occur again?` | Up to three later occurrences in the current edition, starting after the passage in view. |
+| `does he use it again?`, `does playa occur again?` | Up to three later occurrences. A pronoun searches after the passage supplying the discussed word. Naming the word searches after the passage in view. |
 | `more matches`, `más resultados` | The next three occurrences. Each new list numbers its own choices from 1. |
 | `read from the second one`, `read from 2` | Open the passage containing the chosen occurrence from the latest list. `Back` restores the previous reading place. |
 | `compare translations`, `en paralelo` | Italian and historical Spanish, followed by the working Spanish when available for the whole passage. |
@@ -27,6 +29,16 @@ Say `read Infierno` or `quiero leer el libro 2`. The reply is the opening in Ara
 | `what books are available?`, `#` | The shelf. The old numeric shelf shortcuts still work. |
 
 A cited lookup becomes the passage in view. Questions, comparisons and rereads refer to that passage until you return to reading. `Back` during a lookup returns directly to the reading passage. Silence keeps your place. Longfellow’s English edition (book 4, or `read Longfellow`) supports canto and verse lookup across all 34 cantos. A range includes each whole tercet it touches, or the canto’s single closing line. The personal label `libro 2` means *Infierno*. Bare digits still refer to the numbered shelf.
+
+## Vocabulary in recent passages
+
+After Captain Mitchell takes his passengers out to the steamer, you can read several more passages and still send `gig?`. The reader quotes the occurrence and gives the boat sense with a dictionary credit. If another recent passage supports a different sense, reply with the letter beside the wording you remember. `Go on` continues from your bookmark. On a keypad, `pielago?` can find *piélago*. An exact spelling such as Spanish *si* takes precedence over an accent-folded match such as *sí*.
+
+Each edition keeps up to 20 recent ranges of returned passage text per sender. The ranges use byte offsets in the pinned edition. When a carrier reply stops partway through a sentence, the next lookup can use only the portion returned so far. Older bookmarks can recover the saved passage when its returned extent is known.
+
+`Words here` ranks candidates from the visible passage. `Words chapters 1-4` extends that request to the entire opening four chapters, including pages you may read later. The comparison uses the observed reader questions from issues [5](https://github.com/Ashtray-Archer/sms-book-reader/issues/5) and [6](https://github.com/Ashtray-Archer/sms-book-reader/issues/6). Its [measurements and reproduction instructions](examples/vocabulary-ranking/README.md) cover unigram frequency, contextual association and WordNet senses. [Dictionary and corpus sources](examples/vocabulary-ranking/REUSE.md)
+
+You can ask “Does his aloofness mean he won’t drink grog with the men?” after the lightermen describe their foreman. The reply points to their description and distinguishes the men’s fear from what the narrator says about his drinking. The prototype includes two such editorial readings. Other passage questions report when a reading is unavailable.
 
 ## A turn in *Infierno*
 
