@@ -3,6 +3,7 @@ package remote
 import (
 	"errors"
 	"fmt"
+	"github.com/isomorphisms/sms-book-reader/internal/sms"
 	"regexp"
 	"sort"
 	"strings"
@@ -21,6 +22,7 @@ type unit struct {
 }
 
 type document struct {
+	planned     map[int]pagePlan
 	body        string
 	units       []unit
 	legacy      []span // old 240-character page indices, including chapter headings
@@ -40,6 +42,11 @@ const (
 // Each range points into the same text. A change of pace starts at the first
 // unread word, even if the sender's previous bookmark used the old word wrap.
 func (d *document) next(after int, size pace) (span, bool) {
+	if size == usual {
+		if plan, ok := d.planned[after]; ok {
+			return plan.page, true
+		}
+	}
 	i := d.unitIndex(after)
 	if i == len(d.units) {
 		return span{}, false
@@ -378,4 +385,29 @@ func isAbbreviation(word string) bool {
 	front := strings.TrimSuffix(word, ".")
 	initial, n := utf8.DecodeRuneInString(front)
 	return len(front) == n && unicode.IsUpper(initial)
+}
+
+type pagePlan struct {
+	page            span
+	single, carrier int
+}
+
+// Index standard turns before publication. Unusual pace, previews and
+// mid-page continuations still go through the general reader.
+func (d *document) planPages() {
+	plans := make(map[int]pagePlan)
+	for pos := 0; ; {
+		p, ok := d.next(pos, usual)
+		if !ok || p.End <= pos {
+			break
+		}
+		text := d.body[p.Start:p.End]
+		_, shortRest := sms.SingleSegmentPage(text)
+		_, longRest := sms.CarrierPage(text)
+		plan := pagePlan{p, len(text) - len(shortRest), len(text) - len(longRest)}
+		plans[pos] = plan
+		plans[p.Start] = plan
+		pos = p.End
+	}
+	d.planned = plans
 }

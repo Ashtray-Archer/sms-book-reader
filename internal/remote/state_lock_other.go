@@ -5,6 +5,8 @@ package remote
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
+	"os"
 	"sync"
 )
 
@@ -21,3 +23,4 @@ func (s Store) lock(ctx context.Context, sender string) (func(), error) {
 	}
 	return lock.Unlock, nil
 }
+func exclusive(*os.File) error { return errors.New("journal requires flock") }

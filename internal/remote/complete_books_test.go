@@ -55,6 +55,15 @@ func TestCompleteBooksThroughSMS(t *testing.T) {
 		for _, mode := range []string{"normal", "single"} {
 			t.Run(book.id+"/"+mode, func(t *testing.T) {
 				reader := &Service{Catalog: catalog, Store: Store{Dir: t.TempDir()}, Texts: &Texts{CacheDir: cache}}
+				if os.Getenv("SMS_TEST_JOURNAL") == "1" {
+					t.Parallel()
+					j, err := OpenJournal(reader.Store.Dir)
+					if err != nil {
+						t.Fatal(err)
+					}
+					reader.Journal = j
+					defer j.Close()
+				}
 				book.verify(t, reader, mode == "single")
 			})
 		}

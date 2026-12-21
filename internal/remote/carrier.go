@@ -88,7 +88,19 @@ func (m *bookmark) carrierReading(st *State, doc *document) string {
 	if m.Through > m.Page.End {
 		text += sms.MorePrompt
 	}
-	shown, rest := st.splitReply(text)
+	var shown, rest string
+	if plan, ok := doc.planned[m.Page.Start]; ok && plan.page == m.Page && m.Through == 0 && (st.SingleSegment || st.carrierSMS) {
+		cut := plan.carrier
+		if st.SingleSegment {
+			cut = plan.single
+		}
+		shown, rest = text[:cut], text[cut:]
+		if rest != "" {
+			shown += sms.MorePrompt
+		}
+	} else {
+		shown, rest = st.splitReply(text)
+	}
 	if rest == "" {
 		return shown
 	}

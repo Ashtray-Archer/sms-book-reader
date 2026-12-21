@@ -15,6 +15,7 @@ import (
 var safeSender = regexp.MustCompile(`^\+?[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$`)
 
 type Service struct {
+	Journal *Journal
 	Catalog *Catalog
 	Texts   *Texts
 	Store   Store
@@ -27,13 +28,30 @@ func (s *Service) Handle(ctx context.Context, in sms.Inbound) ([]sms.Outbound, e
 	if s.Catalog == nil || s.Texts == nil {
 		return nil, errors.New("reader not configured")
 	}
-	unlock, err := s.Store.lock(ctx, in.From)
+	var unlock func()
+	var err error
+	if s.Journal != nil {
+		stripe := s.Journal.stripe(sha256.Sum256([]byte(in.From)))
+		stripe.Lock()
+		unlock = stripe.Unlock
+		if ctx.Err() != nil {
+			unlock()
+			return nil, ctx.Err()
+		}
+	} else {
+		unlock, err = s.Store.lock(ctx, in.From)
+	}
 	if err != nil {
 		return nil, err
 	}
 	defer unlock()
 
-	st, err := s.Store.Load(in.From)
+	var st *State
+	if s.Journal != nil {
+		st, err = s.Journal.load(in.From)
+	} else {
+		st, err = s.Store.Load(in.From)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -65,7 +83,12 @@ func (s *Service) Handle(ctx context.Context, in sms.Inbound) ([]sms.Outbound, e
 			st.Recent = st.Recent[len(st.Recent)-maxReceipts:]
 		}
 	}
-	if err := s.Store.Save(in.From, st); err != nil {
+	if s.Journal != nil {
+		err = s.Journal.save(in.From, st, in.ID != "")
+	} else {
+		err = s.Store.Save(in.From, st)
+	}
+	if err != nil {
 		return nil, err
 	}
 	return []sms.Outbound{{To: in.From, Body: answer}}, nil

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -85,7 +84,10 @@ func (t *Texts) CacheBook(ctx context.Context, book *Book) error {
 
 func (t *Texts) readEdition(ctx context.Context, b *Book, key string) (*document, error) {
 	path := filepath.Join(t.CacheDir, "books", key+".txt")
-	raw, err := os.ReadFile(path)
+	raw, release, err := mappedSource(path)
+	if release != nil {
+		defer release()
+	}
 	fetched := err != nil || !verifyBlob(raw, b.SourceBlob)
 	if fetched {
 		client := t.Client
@@ -121,6 +123,7 @@ func (t *Texts) readEdition(ctx context.Context, b *Book, key string) (*document
 			return nil, fmt.Errorf("caching book: %w", err)
 		}
 	}
+	doc.planPages()
 	return doc, nil
 }
 

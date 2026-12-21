@@ -102,6 +102,15 @@ func main() {
 	root = filepath.Join(root, "remote") // independent of existing mock bookmarks
 	client := &http.Client{Timeout: 15 * time.Second}
 	reader := &remote.Service{Catalog: catalog, Texts: &remote.Texts{CacheDir: root, Client: client}, Store: remote.Store{Dir: root}}
+	if os.Getenv("SMS_JOURNAL") == "1" {
+		reader.Journal, err = remote.OpenJournal(root)
+		if err != nil {
+			log.Fatal(err)
+		}
+		defer reader.Journal.Close()
+	} else if _, e := os.Stat(filepath.Join(root, "turns.v1")); !os.IsNotExist(e) {
+		log.Fatal("journal home requires SMS_JOURNAL=1")
+	}
 	dispatch := sms.Dispatch{Default: reader, Services: map[string]sms.Handler{"book": reader}}
 	args := os.Args[1:]
 	if len(args) == 0 {
@@ -142,6 +151,23 @@ func main() {
 			log.Fatal(err)
 		}
 	case "serve", "serve-twilio":
+		if reader.Journal != nil {
+			go func() {
+				ticker := time.NewTicker(time.Minute)
+				defer ticker.Stop()
+				for range ticker.C {
+					info, e := os.Stat(filepath.Join(root, "turns.v1"))
+					if e != nil {
+						log.Fatal(e)
+					}
+					if info.Size() >= 4<<30 {
+						if e := reader.Journal.Compact(); e != nil {
+							log.Fatal(e)
+						}
+					}
+				}
+			}()
+		}
 		if len(args) > 2 {
 			usage()
 			os.Exit(2)
