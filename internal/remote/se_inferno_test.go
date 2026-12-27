@@ -73,6 +73,11 @@ func TestLiveStandardEbooksInferno(t *testing.T) {
 	if actual := fmt.Sprintf("%x", sha256.Sum256([]byte(doc.body))); actual != digest {
 		t.Fatalf("complete reading text SHA-256 %s", actual)
 	}
+	checkLongfellowVerses(t, doc)
+}
+
+func checkLongfellowVerses(t *testing.T, doc *document) {
+	t.Helper()
 	linesPerCanto := []int{136, 142, 136, 151, 142, 115, 130, 130, 133, 136, 115, 139, 151, 142, 124, 136, 136, 136, 133, 130, 139, 151, 148, 151, 151, 142, 136, 142, 139, 148, 145, 139, 157, 139}
 	at := 0
 	for canto, total := range linesPerCanto {

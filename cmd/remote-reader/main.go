@@ -25,7 +25,7 @@ import (
 var files embed.FS
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: remote-reader [chat [SENDER]] | books | cache-books | message SENDER 'hi' | serve [ADDR] | serve-twilio [ADDR]")
+	fmt.Fprintln(os.Stderr, "usage: remote-reader [chat [SENDER]] | books | cache-books [picks] | message SENDER 'hi' | serve [ADDR] | serve-twilio [ADDR]")
 }
 
 func reply(handler sms.Handler, sender, body string, out io.Writer) error {
@@ -64,10 +64,13 @@ func chat(handler sms.Handler, sender string, in io.Reader, out io.Writer) error
 	}
 }
 
-func cacheBooks(ctx context.Context, catalog *remote.Catalog, texts *remote.Texts, out io.Writer) error {
+func cacheBooks(ctx context.Context, catalog *remote.Catalog, texts *remote.Texts, out io.Writer, picksOnly bool) error {
 	var failures []error
 	for i := range catalog.Books {
 		b := &catalog.Books[i]
+		if picksOnly && b.OpeningLabel == "" {
+			continue
+		}
 		if err := texts.CacheBook(ctx, b); err != nil {
 			failures = append(failures, fmt.Errorf("%s: %w", b.ID, err))
 			continue
@@ -122,11 +125,12 @@ func main() {
 			fmt.Printf("%d %s\n", i+1, book.Title)
 		}
 	case "cache-books":
-		if len(args) != 1 {
+		picksOnly := len(args) == 2 && args[1] == "picks"
+		if len(args) != 1 && !picksOnly {
 			usage()
 			os.Exit(2)
 		}
-		if err := cacheBooks(context.Background(), catalog, reader.Texts, os.Stdout); err != nil {
+		if err := cacheBooks(context.Background(), catalog, reader.Texts, os.Stdout, picksOnly); err != nil {
 			log.Fatal(err)
 		}
 	case "message":

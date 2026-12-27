@@ -50,7 +50,8 @@ func (s *Service) Handle(ctx context.Context, in sms.Inbound) ([]sms.Outbound, e
 		}
 	}
 	var answer string
-	if in.CarrierSMS {
+	st.carrierSMS = in.CarrierSMS
+	if st.carrierSMS || st.SingleSegment || st.CarrierAside != nil {
 		answer, err = s.carrierAnswer(ctx, st, in.Body)
 	} else {
 		answer, err = s.answer(ctx, st, in.Body)
@@ -87,6 +88,7 @@ const (
 	annotation
 	preview
 	readCanto
+	readChapter
 	wordQuestion
 	searchWord
 	readResult
@@ -106,42 +108,84 @@ func (s *Service) turn(ctx context.Context, st *State, bookID string, act action
 	if err != nil {
 		return "", fmt.Errorf("%w; bookmark unchanged: %v", sms.ErrUpstream, err)
 	}
+	target, hint := doc.requestedPassage(b, act, query)
+	if hint != "" {
+		return hint, nil
+	}
+	mark, found, err := st.openBookmark(b, doc, act, size)
+	if err != nil {
+		return "", err
+	}
+	reply, err := doc.applyRequest(b, st, &mark, found, act, size, query, target)
+	if err != nil {
+		return "", err
+	}
+	mark.Source = b.SourceBlob
+	st.Current = b.ID
+	st.Bookmarks[b.ID] = mark
+	delete(st.Positions, b.ID)
+	return reply, nil
+}
+
+func (st *State) openBookmark(b *Book, doc *document, act action, size pace) (bookmark, bool, error) {
 	mark, found := st.Bookmarks[b.ID]
 	if act == restart {
 		found = false
 	} else if found {
-		if mark.Source != b.SourceBlob || !doc.hasPassage(mark.Page) || !doc.hasPassage(mark.focus()) {
-			return "", errors.New("saved place does not match this edition")
+		if mark.Source != b.SourceBlob || !doc.hasReadingPage(mark.position()) || !doc.hasPassage(mark.focus()) {
+			return bookmark{}, false, errors.New("saved place does not match this edition")
+		}
+		if err := mark.migrateCarrierPage(b, doc); err != nil {
+			return bookmark{}, false, err
 		}
 	} else if old, ok := st.Positions[b.ID]; ok {
 		mark.Page, found = doc.oldPage(old)
 		if !found {
-			return "", errors.New("invalid bookmark from the previous reader")
+			return bookmark{}, false, errors.New("invalid bookmark from the previous reader")
 		}
 	}
 	if !found {
 		first, _ := doc.next(0, size) // parseDocument requires a nonempty edition
 		mark = bookmark{Page: first}
 	}
+	return mark, found, nil
+}
+
+// Invalid chapter and canto addresses never change the active book or position.
+func (doc *document) requestedPassage(b *Book, act action, query string) (span, string) {
 	var target span
-	if act == preview || act == readCanto {
+	switch act {
+	case readChapter:
+		var ok bool
+		target, ok = doc.chapterOpening(query)
+		if !ok {
+			return span{}, "No such chapter. Parts 1 and 2 have 8 chapters each. Part 3 has 13. Try 1 3 1."
+		}
+	case preview, readCanto:
 		var ok bool
 		target, ok = doc.lookupCanto(query)
 		if !ok {
 			if b.Format == "se-inferno" {
-				return "Choose a canto from 1 to 34 and verses within that canto.", nil
+				return span{}, "Choose a canto from 1 to 34 and verses within that canto."
 			}
-			return "You can look up a canto by number, or a verse range in canto I, verses 1–30.", nil
+			return span{}, "You can look up a canto by number, or a verse range in canto I, verses 1–30."
 		}
 	}
-	if st.Topic != nil && !st.Topic.applies(b, mark) {
+	return target, ""
+}
+
+func (doc *document) applyRequest(b *Book, st *State, mark *bookmark, found bool, act action, size pace, query string, target span) (string, error) {
+	if st.Topic != nil && !st.Topic.applies(b, *mark) {
 		st.Topic = nil
+	}
+	if act != location {
+		st.CarrierAside = nil // A new reading or study request replaces any pending lookup.
 	}
 	var reply string
 	atEnd := false
 	switch act {
 	case wordQuestion, searchWord, readResult, ordinalParallel, moreResults:
-		reply = doc.wordTurn(b, st, &mark, act, query)
+		reply = doc.wordTurn(b, st, mark, act, query)
 	case resume:
 		mark.Preview = nil
 	case advance:
@@ -149,43 +193,29 @@ func (s *Service) turn(ctx context.Context, st *State, bookID string, act action
 			break
 		}
 		mark.Preview = nil
-		var next span
-		if n := len(mark.Ahead); n > 0 && size == usual {
-			next = mark.Ahead[n-1]
-			if !doc.hasPassage(next) {
-				return "", errors.New("invalid saved next passage")
-			}
-			mark.Ahead = mark.Ahead[:n-1]
-		} else {
-			var ok bool
-			next, ok = doc.next(mark.Page.End, size)
-			if !ok {
-				atEnd = true
-				break
-			}
-			mark.Ahead = nil
+		next, ok := mark.nextPage(doc, size)
+		if !ok {
+			atEnd = true
+			break
 		}
-		mark.Trail = pushPage(mark.Trail, mark.Page)
-		mark.Page = next
+		if !doc.hasReadingPage(next) {
+			return "", errors.New("invalid saved next passage")
+		}
+		mark.Trail = pushPage(mark.Trail, mark.position())
+		mark.setPosition(next)
 	case previous:
 		if mark.Preview != nil {
 			mark.Preview = nil
 			break
 		}
-		old := mark.Page
-		if n := len(mark.Trail); n > 0 {
-			mark.Page = mark.Trail[n-1]
-			if !doc.hasPassage(mark.Page) {
+		if prior, ok := mark.previousPage(doc); ok {
+			if !doc.hasReadingPage(prior) {
 				return "", errors.New("invalid saved previous passage")
 			}
-			mark.Trail = mark.Trail[:n-1]
-		} else if p, ok := doc.before(old.Start); ok {
-			mark.Page = p
+			mark.Ahead = pushPage(mark.Ahead, mark.position())
+			mark.setPosition(prior)
 		}
-		if mark.Page != old {
-			mark.Ahead = pushPage(mark.Ahead, old)
-		}
-	case preview, readCanto:
+	case preview, readCanto, readChapter:
 		if act == preview {
 			mark.Preview = &target
 		} else if found {
@@ -195,41 +225,42 @@ func (s *Service) turn(ctx context.Context, st *State, bookID string, act action
 		}
 	}
 	switch act {
-	case advance, previous, restart, preview, readCanto, annotation:
+	case advance, previous, restart, preview, readCanto, readChapter, annotation:
 		st.Topic = nil
 	case resume:
-		if st.Topic != nil && !st.Topic.applies(b, mark) {
+		if st.Topic != nil && !st.Topic.applies(b, *mark) {
 			st.Topic = nil
 		}
 	}
-	mark.Source = b.SourceBlob
-	st.Current = b.ID
-	st.Bookmarks[b.ID] = mark
-	delete(st.Positions, b.ID)
 	if reply != "" {
 		return reply, nil
 	}
 	if atEnd {
 		return "End of " + b.Title + ". You can reread the ending.", nil
 	}
+	return doc.showPassage(b, st, mark, act, query), nil
+}
+
+func (doc *document) showPassage(b *Book, st *State, mark *bookmark, act action, query string) string {
 	p := mark.focus()
 	switch act {
 	case location:
-		return doc.place(b, p), nil
+		return doc.place(b, p, st.SingleSegment)
 	case preview:
-		return doc.reference(b, p) + "\n\n" + doc.body[p.Start:p.End], nil
+		return doc.reference(b, p) + "\n\n" + doc.body[p.Start:p.End]
 	case italian, workingVersion, compareVersions:
 		text, translated := doc.versions(b, p, act)
 		if translated && st.Topic != nil {
 			st.Topic.OtherEditionShown = true
 		}
-		return text, nil
+		return text
 	case annotation:
-		text, _ := doc.notes(p, query)
-		return text, nil
+		text, _ := doc.notes(b, p, query)
+		return text
 	default:
-		st.readingReply = mark.Preview == nil
-		st.readingAction = act
-		return strings.TrimSpace(doc.body[p.Start:p.End]), nil
+		if mark.Preview == nil && (st.carrierSMS || st.SingleSegment || mark.Through != 0) {
+			return mark.carrierReading(st, doc)
+		}
+		return strings.TrimSpace(doc.body[p.Start:p.End])
 	}
 }
