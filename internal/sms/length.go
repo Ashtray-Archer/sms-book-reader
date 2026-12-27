@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf16"
+	"unicode/utf8"
 )
 
 const gsmAlphabet = "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà"
@@ -57,42 +58,63 @@ func SegmentCount(body string) int {
 	return segments
 }
 
-const morePrompt = "\n[Text 0 for more.]"
+// MorePrompt is included in the SMS budget. It is not part of the edition.
+const MorePrompt = "\n[Text 0 for more.]"
+
+// SingleSegmentPage keeps the reply and any continuation prompt within one
+// standard SMS segment, without rewriting the edition's characters.
+func SingleSegmentPage(body string) (display, rest string) {
+	return splitPage(body, 160, 70)
+}
 
 // CarrierPage returns the next printable reply and the exact unread suffix.
 // Twilio's SMS maximum is 1600 GSM septets or 700 UTF-16 code units. For an
 // oversized reply, put the prompt inside that limit and prefer a line or word
 // boundary. The caller sends the suffix only on a subsequent reader request.
 func CarrierPage(body string) (display, rest string) {
-	width, limit := gsmWidth, 1600
-	if !gsmText(body) {
-		width, limit = utf16.RuneLen, 700
+	return splitPage(body, 1600, 700)
+}
+
+// Track both encodings until the reply ends. A curly quote late in a long
+// passage must not shrink the GSM allowance of an earlier, plain-text page.
+func splitPage(body string, gsmLimit, unicodeLimit int) (display, rest string) {
+	gsmRoom, unicodeRoom := gsmLimit, unicodeLimit
+	for _, r := range MorePrompt {
+		gsmRoom -= gsmWidth(r)
+		unicodeRoom -= utf16.RuneLen(r)
 	}
-	available := limit
-	for _, r := range morePrompt {
-		available -= width(r)
-	}
-	units, cut, space, line := 0, 0, 0, 0
+	gsmUnits, unicodeUnits := 0, 0
+	cut, space, line, stanza := 0, 0, 0, 0
 	for i, r := range body {
-		if units <= available {
+		if gsmUnits <= gsmRoom || unicodeUnits <= unicodeRoom {
 			cut = i
 			if unicode.IsSpace(r) {
 				space = i
 				if r == '\n' {
 					line = i
+					if strings.HasPrefix(body[i:], "\n\n") {
+						stanza = i
+					}
 				}
 			}
 		}
-		units += width(r)
-		if units > limit {
-			// Avoid a tiny reply if a single long verse line follows a heading.
-			switch {
-			case line > 0 && line >= cut/2:
-				cut = line
-			case space > 0 && space >= cut/2:
-				cut = space
+		if width := gsmWidth(r); width == 0 {
+			gsmUnits = gsmLimit + 1 // the entire prefix now requires Unicode
+		} else {
+			gsmUnits += width
+		}
+		unicodeUnits += utf16.RuneLen(r)
+		if gsmUnits > gsmLimit && unicodeUnits > unicodeLimit {
+			// Keep a tercet together when possible. A lone heading before
+			// a large stanza should not consume its own reply.
+			half := utf8.RuneCountInString(body[:cut]) / 2
+			for _, boundary := range [...]int{stanza, line, space} {
+				if boundary > 0 && utf8.RuneCountInString(body[:boundary]) >= half {
+					cut = boundary
+					break
+				}
 			}
-			return body[:cut] + morePrompt, body[cut:]
+			return body[:cut] + MorePrompt, body[cut:]
 		}
 	}
 	return body, ""

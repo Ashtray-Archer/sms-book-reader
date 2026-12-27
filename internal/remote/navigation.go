@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"strconv"
+	"strings"
 )
 
 var cantoRequest = regexp.MustCompile(`^(?:(?:show(?: me)?|let me see|revisit|go back to|mu[eé]strame|ver|vuelve al|volver al) (?:the |el )?)?canto ([0-9]+|[ivx]+)(?:[,.:]? (?:vv?\.?|verses?|versos?)\s*([0-9]+)(?:\s*[-–—]\s*([0-9]+))?)?$`)
@@ -62,9 +63,34 @@ func (d *document) lookupCanto(query string) (span, bool) {
 	return span{}, false
 }
 
+// Match the printed part and chapter, never an absolute chapter count.
+func nostromoSection(address string) (string, bool) {
+	part, chapter, ok := strings.Cut(address, " ")
+	if !ok || !decimal(part) || !decimal(chapter) {
+		return "", false
+	}
+	parts := [...]string{"", "FIRST", "SECOND", "THIRD"}
+	chapters := [...]string{"", "ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT", "NINE", "TEN", "ELEVEN", "TWELVE", "THIRTEEN"}
+	partNumber, _ := strconv.Atoi(part)
+	chapterNumber, _ := strconv.Atoi(chapter)
+	if partNumber < 1 || partNumber >= len(parts) || chapterNumber < 1 || chapterNumber >= len(chapters) {
+		return "", false
+	}
+	return "PART " + parts[partNumber] + " / CHAPTER " + chapters[chapterNumber], true
+}
+
+func (d *document) chapterOpening(section string) (span, bool) {
+	for _, u := range d.units {
+		if u.section == section {
+			return d.next(u.Start, usual)
+		}
+	}
+	return span{}, false
+}
+
 const historyLimit = 20
 
-func pushPage(pages []span, p span) []span {
+func pushPage(pages []readingPage, p readingPage) []readingPage {
 	pages = append(pages, p)
 	if len(pages) > historyLimit {
 		return pages[len(pages)-historyLimit:]
@@ -85,11 +111,48 @@ func (d *document) hasPassage(p span) bool {
 	return d.valid(p) && len(d.onPage(p)) != 0
 }
 
+func (d *document) hasReadingPage(p readingPage) bool {
+	return d.hasPassage(p.span) && (p.Through == 0 ||
+		(p.End <= p.Through && d.hasPassage(span{p.Start, p.Through})))
+}
+
+func (m *bookmark) nextPage(d *document, size pace) (readingPage, bool) {
+	unfinished := m.Through > m.Page.End
+	if n := len(m.Ahead); n > 0 && (size == usual || unfinished) {
+		next := m.Ahead[n-1]
+		// A jump can be on the forward stack while the displayed SMS
+		// still promises more of this passage. Finish those bytes first.
+		if !unfinished || next.Start == m.Page.End {
+			m.Ahead = m.Ahead[:n-1]
+			return next, true
+		}
+	}
+	if unfinished {
+		return readingPage{span{m.Page.End, m.Through}, m.Through}, true
+	}
+	next, ok := d.next(m.Page.End, size)
+	if ok {
+		m.Ahead = nil
+	}
+	return readingPage{span: next}, ok
+}
+
+func (m *bookmark) previousPage(d *document) (readingPage, bool) {
+	if n := len(m.Trail); n > 0 {
+		previous := m.Trail[n-1]
+		m.Trail = m.Trail[:n-1]
+		return previous, true
+	}
+	previous, ok := d.before(m.Page.Start)
+	return readingPage{span: previous}, ok
+}
+
 // Both a word-search selection and a direct canto address start a new
 // reading sequence. Back still returns to the previously saved passage.
 func (m *bookmark) readFrom(p span) {
 	if m.Page != p {
-		m.Trail = pushPage(m.Trail, m.Page)
+		m.Trail = pushPage(m.Trail, m.position())
 	}
-	m.Page, m.Preview, m.Ahead = p, nil, nil
+	m.setPosition(readingPage{span: p})
+	m.Preview, m.Ahead = nil, nil
 }
