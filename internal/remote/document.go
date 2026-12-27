@@ -154,6 +154,8 @@ func parseDocument(raw []byte, book *Book) (*document, error) {
 		return nil, errors.New("source is not UTF-8")
 	}
 	switch book.Format {
+	case "course":
+		return parseCourse(string(raw), book.StartAfter)
 	case "se-inferno":
 		return parseSEInferno(raw, book.StartAfter)
 	case "se-story":

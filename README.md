@@ -9,6 +9,8 @@ Text `#` for the opening shelf. Send a number to open a book or return to the te
 | `4` | Dante, *Inferno* in Longfellow’s English. Try `4 5` for canto V. |
 | `31` or `Holmes` | Doyle, “A Scandal in Bohemia” |
 | `32` or `Frost` | Frost, “The Death of the Hired Man” |
+| `33` or `Oberlin` | [Knowledge and Reality](internal/remote/oberlin/README.md), a partial adaptation of Megan Wallace’s spring 2010 course. |
+| `34` | Companion texts. Try `34 1` for Descartes, then `33` to return to the guide. |
 
 Text `0` to continue, `00` to repeat, `000` to go back, or `WHERE` for your place. Text `?` for help or `#1` for the full catalog. If your phone has trouble joining long texts, send `1 SMS` for shorter replies. `NORMAL` restores whole passages.
 

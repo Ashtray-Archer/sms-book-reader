@@ -52,6 +52,10 @@ func ParseCatalog(raw []byte) (*Catalog, error) {
 		}
 		switch b.Format {
 		case "", "aranda-infierno", "se-inferno", "se-poem", "se-story":
+		case "course":
+			if b.SourceURL != "embed:oberlin/"+b.ID+".txt" {
+				return nil, fmt.Errorf("invalid embedded edition for %q", b.ID)
+			}
 		default:
 			return nil, fmt.Errorf("unknown text format for %q", b.ID)
 		}
@@ -59,8 +63,8 @@ func ParseCatalog(raw []byte) (*Catalog, error) {
 			return nil, fmt.Errorf("invalid opening label for %q", b.ID)
 		}
 		u, err := url.Parse(b.SourceURL)
-		if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" ||
-			(u.Scheme != "https" && !(u.Scheme == "http" && (u.Hostname() == "127.0.0.1" || u.Hostname() == "localhost"))) {
+		if b.Format != "course" && (err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" ||
+			(u.Scheme != "https" && !(u.Scheme == "http" && (u.Hostname() == "127.0.0.1" || u.Hostname() == "localhost")))) {
 			return nil, fmt.Errorf("invalid source URL for %q", b.ID)
 		}
 		c.byID[b.ID] = b
@@ -102,7 +106,7 @@ func (c *Catalog) List() string {
 	if rows.Len() == 0 {
 		return c.listFrom(1)
 	}
-	return rows.String() + "Pick one. 0 next 00 repeat 000 back #1 all ? help"
+	return rows.String() + "0 next 00 repeat 000 back #1 all ? help"
 }
 
 // #5 lists the shelf starting at book 5. The address is independent of a

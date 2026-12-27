@@ -84,6 +84,16 @@ func (t *Texts) CacheBook(ctx context.Context, book *Book) error {
 }
 
 func (t *Texts) readEdition(ctx context.Context, b *Book, key string) (*document, error) {
+	if b.Format == "course" {
+		raw, err := courseFiles.ReadFile(strings.TrimPrefix(b.SourceURL, "embed:"))
+		if err != nil {
+			return nil, err
+		}
+		if !verifyBlob(raw, b.SourceBlob) {
+			return nil, fmt.Errorf("course %s Git blob identity mismatch", b.ID)
+		}
+		return parseDocument(raw, b)
+	}
 	path := filepath.Join(t.CacheDir, "books", key+".txt")
 	raw, err := os.ReadFile(path)
 	fetched := err != nil || !verifyBlob(raw, b.SourceBlob)

@@ -13,7 +13,7 @@ func TestOpeningShelfAndFullCatalog(t *testing.T) {
 	reader := &Service{Catalog: catalog, Store: Store{Dir: t.TempDir()}, Texts: &Texts{}}
 	say := func(body string) string { return send(t, reader, "first", "", body) }
 	picks := say("hi")
-	want := []string{"1 Nostromo", "3 Infierno (Spanish)", "4 Inferno (English)", "31 Sherlock Holmes", "32 Frost, The Death of the Hired Man"}
+	want := []string{"1 Nostromo", "3 Infierno (Spanish)", "4 Inferno (English)", "31 Sherlock Holmes", "32 Frost, The Death of the Hired Man", "33 Oberlin"}
 	if picks != say("#") || !strings.HasPrefix(picks, strings.Join(want, "\n")+"\n") ||
 		strings.Count(picks, "\n") != len(want) || sms.SegmentCount(picks) != 1 {
 		t.Fatalf("unexpected opening shelf %q", picks)

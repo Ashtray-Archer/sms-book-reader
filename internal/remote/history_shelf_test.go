@@ -59,7 +59,7 @@ func TestHistoryShelf(t *testing.T) {
 			t.Fatalf("missing link to book %d in %s", i, page)
 		}
 	}
-	for _, cmd := range []string{"#0", "#33", "#-5", "#99999999999999999999999"} {
+	for _, cmd := range []string{"#0", "#" + strconv.Itoa(len(c.Books)+1), "#-5", "#99999999999999999999999"} {
 		if got := send(t, r, "reader", "", cmd); got != first {
 			t.Fatalf("%q should return to first page: %q", cmd, got)
 		}

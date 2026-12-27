@@ -1,0 +1,29 @@
+sequence	unit	date	author	work	locator	blackball_anchor	archive_url	schedule_targets
+1	1	2010-02-11		Some Logic	Handout	read-r-7c4d93008c57e1613d57	https://www2.oberlin.edu/faculty/mwallace/Logic.html	https://www.oberlin.edu/faculty/mwallace/Logic.html
+2	1	2010-02-11	Descartes	Meditations on First Philosophy	Meditations I–II	read-r-4142230dbf8f80e1f807		https://www.wright.edu/cola/descartes/meditation1.html|https://www.wright.edu/cola/descartes/meditation2.html
+3	1	2010-02-16	Descartes	Meditations on First Philosophy	Meditations I–II, continued	read-r-e480155be590bc8d83b0		https://www.wright.edu/cola/descartes/meditation1.html|https://www.wright.edu/cola/descartes/meditation2.html
+4	1	2010-02-16	Pollock	Brain in a Vat		read-r-0c5f16591cee2a49a171	https://www2.oberlin.edu/faculty/mwallace/Pollock.pdf	https://www.oberlin.edu/faculty/mwallace/Pollock.pdf
+5	1	2010-02-18	Locke	An Essay Concerning Human Understanding	II.8 and IV.11	read-r-0eab398acbbed9b65adf		https://oregonstate.edu/instruct/phl302/texts/locke/locke1/Book2a.html|https://oregonstate.edu/instruct/phl302/texts/locke/locke1/Book4b.html
+6	1	2010-02-23	Locke	An Essay Concerning Human Understanding	II.8 and IV.11, continued	read-r-128fd9cf70b1feb611b7		https://oregonstate.edu/instruct/phl302/texts/locke/locke1/Book2a.html|https://oregonstate.edu/instruct/phl302/texts/locke/locke1/Book4b.html
+7	1	2010-02-25	Berkeley	Three Dialogues Between Hylas and Philonous	Selections from dialogues 1–3	read-r-f3720e7eb12b1e9e6c93		https://bartelby.org/37/2/1.html|https://bartelby.org/37/2/2.html|https://bartelby.org/37/2/3.html
+8	1	2010-03-02	Hume	An Inquiry Concerning Human Understanding	§§II, IV, V, VI, VII	read-r-e19c3073902462b108a0		https://ebooks.adelaide.edu.au/h/hume/david/h92e/chapter2.html|https://ebooks.adelaide.edu.au/h/hume/david/h92e/chapter4.html|https://ebooks.adelaide.edu.au/h/hume/david/h92e/chapter5.html|https://ebooks.adelaide.edu.au/h/hume/david/h92e/chapter6.html|https://ebooks.adelaide.edu.au/h/hume/david/h92e/chapter7.html
+9	1	2010-03-04	Salmon	An Encounter with David Hume		read-r-824834ba7fa06d4ef697		https://oncampus.oberlin.edu/webapps/portal/frameset.jsp
+10	2	2010-03-16	Thomas Aquinas	Summa Theologica	question 2	read-r-22ce93a67de035614c82		https://www.ccel.org/a/aquinas/summa/FP/FP002.html
+11	2	2010-03-18		Cosmological Argument	Handout	read-r-d5c018fef62cd4bc61ad	https://www2.oberlin.edu/faculty/mwallace/CosmologicalArg.html	https://www.oberlin.edu/faculty/mwallace/CosmologicalArg.html
+12	2	2010-03-23	David Hume	Dialogues Concerning Natural Religion	part II, remainder optional	read-r-07391f83824ecfb1b859		https://www.anselm.edu/homepage/dbanach/dnr.htm
+13	2	2010-03-23		Teleological Argument	Handout	read-r-dd78dcf6b33da8d9fd30	https://www2.oberlin.edu/faculty/mwallace/TeleologicalArg.html	https://www.oberlin.edu/faculty/mwallace/TeleologicalArg.html
+14	2	2010-03-25	Anselm	Proslogium	chapters II and III	read-r-d59466b2f728e9345aae		https://www.fordham.edu/halsall/basis/anselm-proslogium.html
+15	2	2010-04-06		Ontological Argument	Handout	read-r-0d7b9b9cd8af03b53b64	https://www2.oberlin.edu/faculty/mwallace/OntologicalArg.html	https://www.oberlin.edu/faculty/mwallace/OntologicalArg.html
+16	2	2010-04-08	Blaise Pascal	Pensées	§233	read-r-a02667d4279e6eb889ea		https://www.classicallibrary.org/pascal/pensees/pensees03.htm
+17	2	2010-04-13		Pragmatic Considerations	Handout	read-r-6240b006f6a1a04cb63a	https://www2.oberlin.edu/faculty/mwallace/Prag.html	https://www.oberlin.edu/faculty/mwallace/Prag.html
+18	2	2010-04-15	J. L. Mackie	Evil and Omnipotence		read-r-f2d61c756dbf9a8299e2	https://www.jstor.org/stable/2251467	https://www.jstor.org/stable/pdfplus/2251467.pdf
+19	2	2010-04-15		The Problem of Evil	Handout	read-r-e8d6d2b632764489cd82	https://www2.oberlin.edu/faculty/mwallace/Evil.html	https://www.oberlin.edu/faculty/mwallace/Evil.html
+20	2	2010-04-20	Theodore Sider	Free Will and Determinism	Riddles of Existence, Conee and Sider	read-r-1429487073b24257e8f9		https://oncampus.oberlin.edu/webapps/portal/frameset.jsp
+21	3	2010-04-26	Perry	A Dialogue on Personal Identity	First and second nights	read-r-ca0ef08c435f6c4898c5		https://oncampus.oberlin.edu/webapps/portal/frameset.jsp
+22	3	2010-04-26		Some Arguments for Dualism	Handout	read-r-b29f27ed70fdf6cb176c	https://www2.oberlin.edu/faculty/mwallace/DescartesArgs4Dualism.html	https://www.oberlin.edu/faculty/mwallace/DescartesArgs4Dualism.html
+23	3	2010-04-26		Perry’s Dialogues	Handout	read-r-e0258a13ff6850d25728	https://www2.oberlin.edu/faculty/mwallace/Perry.html	https://www.oberlin.edu/faculty/mwallace/Perry.html
+24	3	2010-04-28	Sider	Time	Riddles of Existence, Conee and Sider	read-r-46f36ebd2580a88443a8		https://oncampus.oberlin.edu/webapps/portal/frameset.jsp
+25	3	2010-05-06	Unger	I Do Not Exist		read-r-68af6745a3583a92f9ac		https://oncampus.oberlin.edu/webapps/portal/frameset.jsp
+26	3	2010-05-11	Hinchliff	Puzzle of Change		read-r-21b6b50cc9068e14604d	https://www.jstor.org/stable/2216239	https://www.jstor.org/stable/pdfplus/2216239.pdf
+27	3	2010-05-13	Wiggins	On Being at the Same Place at the Same Time		read-r-b2d1f1a5e2ef3a522b3f		https://oncampus.oberlin.edu/webapps/portal/frameset.jsp
+28	3	2010-05-13		The Doctrine of Arbitrary Undetached Parts		read-r-8239c34a8af4820eaaf4		https://oncampus.oberlin.edu/webapps/portal/frameset.jsp

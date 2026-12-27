@@ -94,6 +94,12 @@ func (s *Service) openAddress(ctx context.Context, st *State, shelf, address str
 	if b == nil {
 		return s.Catalog.List(), nil
 	}
+	if b.Format == "course" {
+		if !decimal(address) {
+			return courseHelp, nil
+		}
+		return s.turn(ctx, st, b.ID, readChapter, usual, address)
+	}
 	if b.ID == "nostromo" {
 		section, valid := nostromoSection(address)
 		if !valid {
@@ -161,6 +167,8 @@ func (s *Service) studyQuestion(ctx context.Context, st *State, original, raw, c
 func help(current string) string {
 	keys := "0 next, 00 reread, 000 back, # picks, #1 all. WHERE place, EDITION source. 1 SMS limits replies."
 	switch current {
+	case "oberlin", "oberlin-texts":
+		return courseHelp
 	case "nostromo":
 		return keys + " Text 1 2 1 for part 2, chapter 1. Try FIND SILVER AHEAD."
 	case "infierno":

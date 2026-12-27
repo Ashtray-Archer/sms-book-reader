@@ -156,6 +156,15 @@ func (doc *document) requestedPassage(b *Book, act action, query string) (span, 
 	var target span
 	switch act {
 	case readChapter:
+		if b.Format == "course" {
+			for _, u := range doc.units {
+				if strings.HasPrefix(u.section, query+" ") {
+					page, _ := doc.next(u.Start, usual)
+					return page, ""
+				}
+			}
+			return span{}, courseHelp
+		}
 		var ok bool
 		target, ok = doc.chapterOpening(query)
 		if !ok {

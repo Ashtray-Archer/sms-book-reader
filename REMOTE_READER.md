@@ -9,6 +9,8 @@ Send `#` for the opening shelf or `#1` for all books. `#5` opens the catalog at 
 | `4` | *Inferno*, [Henry Wadsworth Longfellow](https://standardebooks.org/ebooks/dante-alighieri/the-divine-comedy/henry-wadsworth-longfellow) |
 | `31` or `Holmes` | [“A Scandal in Bohemia”](https://standardebooks.org/ebooks/arthur-conan-doyle/the-adventures-of-sherlock-holmes), the first story in *The Adventures of Sherlock Holmes* |
 | `32` or `Frost` | [“The Death of the Hired Man”](https://standardebooks.org/ebooks/robert-frost/north-of-boston), from *North of Boston* |
+| `33` or `Oberlin` | [Knowledge and Reality](internal/remote/oberlin/README.md), a partial adaptation of Megan Wallace’s spring 2010 course. |
+| `34` | Companion texts. Try `34 1` for Descartes, then `33` to return to the guide. |
 
 Send `1 2 1` for part two, chapter one of *Nostromo*. Its three parts restart the chapter numbering. Parts one and two have eight chapters apiece, and part three has thirteen. The first number selects the book. Send `4 5` or `BOOK 4 5` for Longfellow’s canto V. Send `0` for the next tercet. Canto numbers work the same way in Spanish, for example `3 5`. An invalid address leaves the current book and bookmark alone.
 
@@ -87,7 +89,7 @@ From a checkout with Go 1.23 or later, run `go run ./cmd/remote-reader`. This sh
 
 For a separate test reader, use `go run ./cmd/remote-reader chat example`. The single-message interface is `go run ./cmd/remote-reader message example '0'`. Both use the same handler and bookmarks as HTTP. The default state directory is `~/.local/state/sms-book-reader/remote`. Set `SMS_READER_HOME` to choose its parent.
 
-Run `go run ./cmd/remote-reader cache-books picks` with the service’s `SMS_READER_HOME` to fetch, verify and parse the five opening selections ahead of time. Omit `picks` for all 32 entries. It prints the verified source identity for each edition and creates no reader records. With an empty cache, the first selection downloads its pinned edition over HTTPS. The reader verifies its Git blob before writing a private local cache. Later visits can use that cache offline. The catalog also includes the Gutenberg editions of [Nostromo](https://www.gutenberg.org/ebooks/2021) and [Alice’s Adventures in Wonderland](https://www.gutenberg.org/ebooks/11).
+Run `go run ./cmd/remote-reader cache-books picks` with the service’s `SMS_READER_HOME` to verify the six opening selections ahead of time. Omit `picks` for all 34 entries. The two Oberlin entries are embedded and need no network. It prints the verified source identity for each edition and creates no reader records. With an empty cache, selecting a remote book downloads its pinned edition over HTTPS. The reader verifies its Git blob before writing a private local cache. Later visits can use that cache offline. The catalog also includes the Gutenberg editions of [Nostromo](https://www.gutenberg.org/ebooks/2021) and [Alice’s Adventures in Wonderland](https://www.gutenberg.org/ebooks/11).
 
 ## History reading lists
 
@@ -142,7 +144,7 @@ Bookmarks and cited lookups identify byte ranges in the normalized, pinned editi
 
 `go test -race ./...` exercises keypad and conversational input, whole reading units, cited lookups, exact back/forward replay, the translation layers, footnotes, restart, migration, retries and HTTP ingress. `go vet ./...` checks the packages. `SMS_READER_LIVE=1 go test -run TestLive -v ./internal/remote` verifies the four complete book sources plus the aligned Italian and working Spanish against the pinned reading project.
 
-To read the five opening selections and *Alice* from start to finish through signed test callbacks in both modes, run `SMS_READER_COMPLETE=1 go test -count=1 -v -run '^Test(CompleteBooksThroughSMS|NostromoAndDanteByKeypad|HiredManExchanges)$' ./internal/remote`. The test compares replies with checksums derived from the source texts. Set `SMS_READER_COMPLETE_CACHE` to a cache directory containing `books/` to run offline. The test creates fresh reader state and sends no messages over a carrier.
+To read the five remote opening selections and *Alice* from start to finish through signed test callbacks in both modes, run `SMS_READER_COMPLETE=1 go test -count=1 -v -run '^Test(CompleteBooksThroughSMS|NostromoAndDanteByKeypad|HiredManExchanges)$' ./internal/remote`. The test compares replies with checksums derived from the source texts. Set `SMS_READER_COMPLETE_CACHE` to a cache directory containing `books/` to run offline. The test creates fresh reader state and sends no messages over a carrier.
 
 ## The contextual grammar
 
