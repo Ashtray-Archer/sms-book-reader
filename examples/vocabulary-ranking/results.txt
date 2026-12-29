@@ -1,0 +1,19 @@
+8951 tokens; 2473 forms; 2381 measured; 92 unlisted
+unigram: execrated, bos'n, shopkeeping, ox-hides; 1/11 gloss prompts recalled, 3 other suggestions
+association: shopkeeping, giorgio's, signori, ox-hides; 0/11 gloss prompts recalled, 4 other suggestions
+sense: execrated, bos'n, shopkeeping, ox-hides; 1/11 gloss prompts recalled, 3 other suggestions
+term	class	bits	uni	assoc	sense	PPMI gain	sense gain	selected WordNet key
+gig	lookup	16.68	952	991	857	0.00	1.00	gig%1:06:01::
+vecchio	lookup	21.46	178	45	182	2.88	0.00	abstain
+sepulchral	lookup	23.39	58	71	59	0.00	0.00	abstain
+capataz	lookup	unlisted 39/92
+lightermen	lookup	unlisted 35/92
+miradors	lookup	unlisted 23/92
+cupola	lookup	20.99	220	242	228	0.00	0.00	abstain
+jetty	lookup	19.80	374	223	395	1.38	0.00	abstain
+intendencia	lookup	unlisted 34/92
+execrated	lookup	26.54	1	5	1	0.00	0.00	abstain
+matreros	lookup	unlisted 41/92
+oleander	visual	22.66	93	108	95	0.00	0.00	abstain
+note	control	13.15	1844	1907	658	0.00	5.39	note%1:26:00::
+spring	control	13.55	1757	1825	1905	0.00	0.00	abstain

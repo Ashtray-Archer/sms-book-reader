@@ -16,13 +16,17 @@ const searchLimit = 3
 // A result number indexes the exact source occurrences shown to this sender.
 // The reading bookmark and the displayed passage can differ during a detour.
 type wordTopic struct {
-	Book              string       `json:"book"`
-	Source            string       `json:"source"`
-	Page              span         `json:"page"`
-	Focus             span         `json:"focus"`
-	Word              string       `json:"word"`
-	OtherEditionShown bool         `json:"other_edition_shown,omitempty"`
-	Results           *wordResults `json:"results,omitempty"`
+	Book              string `json:"book"`
+	Source            string `json:"source"`
+	Page              span   `json:"page"`
+	Focus             span   `json:"focus"`
+	Word              string `json:"word"`
+	OtherEditionShown bool   `json:"other_edition_shown,omitempty"`
+	// Origin is the delivered text supplying a historical or partial-page word.
+	// Focus still anchors the discussion to the navigation state that opened it.
+	Origin  *span        `json:"origin,omitempty"`
+	Choices []wordUse    `json:"choices,omitempty"`
+	Results *wordResults `json:"results,omitempty"`
 }
 
 type wordResults struct {
@@ -81,31 +85,17 @@ func (d *document) wordOccurrences(window span, term string, limit int) []span {
 	return hits
 }
 
-// Resolve an accent omitted on a keypad only when one spelling in this view
-// fits. An explicitly named search always preserves the distinction (si/sí).
-func (d *document) shownSpelling(focus span, term string) string {
-	if hits := d.wordOccurrences(focus, term, 1); len(hits) != 0 {
-		return d.body[hits[0].Start:hits[0].End]
+func (t *wordTopic) wordWindow() span {
+	if t.Origin != nil {
+		return *t.Origin
 	}
-	folded := searchable(term)
-	var spelling string
-	for hit := range d.sourceWords(focus) {
-		word := d.body[hit.Start:hit.End]
-		if searchable(word) != folded {
-			continue
-		}
-		if spelling != "" && !strings.EqualFold(canonicalApostrophe(spelling), canonicalApostrophe(word)) {
-			return ""
-		}
-		spelling = word
-	}
-	return spelling
+	return t.Focus
 }
 
 // Classify the evidence in this sender's current, edition-checked view. The
 // decision for that evidence is emitted by the Idriç pronoun resolver.
 func (t *wordTopic) referent() string {
-	if t == nil || !wholeWord(t.Word) {
+	if t == nil || len(t.Choices) > 0 || !wholeWord(t.Word) {
 		return "unbound"
 	}
 	if t.OtherEditionShown {
@@ -116,24 +106,25 @@ func (t *wordTopic) referent() string {
 
 func (d *document) wordTurn(b *Book, st *State, mark *bookmark, act action, query string) string {
 	focus := mark.focus()
+	if t := st.Topic; t != nil && t.Origin != nil {
+		origin := *t.Origin
+		contained := slices.ContainsFunc(d.deliveredPassages(*mark), func(p span) bool {
+			return p.Start <= origin.Start && origin.End <= p.End
+		})
+		if !contained || !d.hasPassage(origin) || len(d.wordOccurrences(origin, t.Word, 1)) == 0 {
+			st.Topic = nil
+		}
+	}
 	switch act {
 	case wordQuestion:
-		st.Topic = nil
-		word := d.shownSpelling(focus, query)
-		if word != "" {
-			st.Topic = &wordTopic{Book: b.ID, Source: b.SourceBlob, Page: mark.Page, Focus: focus, Word: word}
-		}
-		if note, ok := d.notes(focus, query); ok {
-			return note
-		}
-		if word != "" {
-			return fmt.Sprintf("No reading note for “%s” here. You can ask ‘does he use it again?’", word)
-		}
-		return fmt.Sprintf("I couldn’t find “%s” in this passage. Try ‘find %s ahead’.", query, query)
+		return d.questionAboutWord(b, st, *mark, query)
+	case chooseWordUse:
+		return d.chooseUse(b, st, *mark, query)
 	case ordinalParallel:
 		ordinal, _ := strconv.Atoi(query)
 		var word string
-		if st.Topic != nil && st.Topic.Results == nil {
+		if st.Topic != nil && st.Topic.Results == nil && len(st.Topic.Choices) == 0 && d.hasPassage(st.Topic.wordWindow()) {
+			focus = st.Topic.wordWindow()
 			word = st.Topic.Word
 		}
 		text, translated := d.wordParallel(b, focus, word, ordinal)
@@ -142,18 +133,20 @@ func (d *document) wordTurn(b *Book, st *State, mark *bookmark, act action, quer
 		}
 		return text
 	case searchWord:
+		var origin *span
 		if query == "" {
 			switch referenceDecisions[st.Topic.referent()] {
 			case "search-word":
 				query = st.Topic.Word
+				origin = st.Topic.Origin
 			case "ask-edition":
 				return fmt.Sprintf("Do you mean “%s” in the Spanish by %s? Send ‘find %s ahead’ to search that edition.", st.Topic.Word, b.Edition, st.Topic.Word)
 			default:
 				return "Which word should I look for later in " + b.Title + "? Try ‘find’ followed by the word and ‘ahead’."
 			}
 		}
-		st.Topic = &wordTopic{Book: b.ID, Source: b.SourceBlob, Page: mark.Page, Focus: focus, Word: query}
-		st.Topic.Results = d.nextResults(focus.End, query)
+		st.Topic = &wordTopic{Book: b.ID, Source: b.SourceBlob, Page: mark.Page, Focus: focus, Origin: origin, Word: query}
+		st.Topic.Results = d.nextResults(st.Topic.wordWindow().End, query)
 		return d.searchReport(b, st.Topic)
 	case readResult, moreResults:
 		topic := st.Topic
@@ -195,7 +188,7 @@ func (d *document) nextResults(after int, term string) *wordResults {
 // reading position. An obsolete or damaged list cannot move the bookmark.
 func (d *document) validResults(topic *wordTopic) bool {
 	batch := topic.Results
-	if batch.After < topic.Focus.End || batch.After > len(d.body) {
+	if batch.After < topic.wordWindow().End || batch.After > len(d.body) {
 		return false
 	}
 	current := d.nextResults(batch.After, topic.Word)
