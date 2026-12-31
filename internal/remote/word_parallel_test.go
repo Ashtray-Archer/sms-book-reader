@@ -2,6 +2,7 @@ package remote
 
 import (
 	"context"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -114,5 +115,64 @@ func TestSearchAfterShowingAnotherEdition(t *testing.T) {
 	say("playa?")
 	if got := say("does he use it again?"); !strings.Contains(got, "No later uses of “playa”") {
 		t.Fatal("explicitly resuming the Spanish word discussion did not restore its referent", got)
+	}
+}
+
+func TestSecondOccurrenceRetryAcrossReadersAndRestarts(t *testing.T) {
+	r, src, _ := testService(t)
+	defer src.Close()
+	restart := func() {
+		r = &Service{Catalog: r.Catalog, Texts: &Texts{CacheDir: r.Store.Dir}, Store: Store{Dir: r.Store.Dir}}
+	}
+	load := func(who string) *State {
+		t.Helper()
+		state, err := r.Store.Load(who)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return state
+	}
+	send(t, r, "ada", "start", "read Infierno")
+	saved := send(t, r, "ada", "next", "next")
+	prior := load("ada")
+	position := prior.Bookmarks[prior.Current]
+	if position.Source == "" || position.Page.End <= position.Page.Start {
+		t.Fatal("missing original edition or reading position")
+	}
+	send(t, r, "ada", "preview", "show me canto I, verses 22–30")
+	send(t, r, "ada", "word", "playa?")
+	const question = "the second one in Italian?"
+	answer := send(t, r, "ada", "occurrence", question)
+	if !strings.Contains(answer, "piaggia diserta") || strings.Contains(answer, "a la riva") {
+		t.Fatal(answer)
+	}
+	after := load("ada")
+	restart()
+	send(t, r, "ben", "start", "read Infierno")
+	if load("ben").Current != prior.Current {
+		t.Fatal("readers started in different editions")
+	}
+	send(t, r, "ben", "occurrence", "read longfellow")
+	other := load("ben")
+	if other.Current == prior.Current || other.Bookmarks[other.Current].Source == "" {
+		t.Fatal("second reader did not change edition")
+	}
+	restart()
+	if got := send(t, r, "ada", "occurrence", question); got != answer {
+		t.Fatalf("retry returned %q", got)
+	}
+	replay := load("ada")
+	if !reflect.DeepEqual(after, replay) || !reflect.DeepEqual(other, load("ben")) {
+		t.Fatal("retry wrote new state")
+	}
+	mark := replay.Bookmarks[prior.Current]
+	if replay.Current != prior.Current || mark.Source != position.Source || mark.position() != position.position() {
+		t.Fatal("word lookup replaced the original reading place")
+	}
+	if got := send(t, r, "ada", "return", "back"); got != saved {
+		t.Fatalf("reading resumed at %q", got)
+	}
+	if !reflect.DeepEqual(other, load("ben")) {
+		t.Fatal("return affected the other reader")
 	}
 }

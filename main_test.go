@@ -93,3 +93,60 @@ func TestNoUnknownCommandsOrBadReader(t *testing.T) {
 		t.Fatal("unknown book accepted")
 	}
 }
+
+func TestReopenAfterEveryTurn(t *testing.T) {
+	dir := t.TempDir()
+	const selectN = "Nostromo selected. Reply CONTINUE."
+	const firstN = "Nostromo / chapter-1-p1 (paragraph)\n[Mock paragraph: the harbor is quiet and the mountains stand beyond it.]"
+	const halfN = "Nostromo / chapter-1-p1 (paragraph)\nand the mountains stand beyond it.]"
+	const nextN = "Nostromo / chapter-1-p2 (paragraph)\n[Mock paragraph: news arrives by sea, and everyone has a different reason to listen.]"
+	const selectI = "Inferno (user translation) selected. Reply CONTINUE."
+	const firstI = "Inferno (user translation) / canto-1-a (verse-group)\n[Mock verse: a traveler loses the path.]\n[Mock verse: the dark wood surrounds him.]"
+	const nextI = "Inferno (user translation) / canto-1-b (verse-group)\n[Mock passage: a possible way forward appears, but the way is not straightforward.]"
+	steps := []struct {
+		who, cmd, reply, book string
+		index, offset         int
+	}{
+		{"ada", "select nostromo", selectN, "nostromo", -1, 0},
+		{"ada", "next", firstN, "nostromo", 0, 0},
+		{"ben", "select nostromo", selectN, "nostromo", -1, 0},
+		{"ben", "next", firstN, "nostromo", 0, 0},
+		{"ada", "next", nextN, "nostromo", 1, 0},
+		{"ada", "half back", halfN, "nostromo", 0, 6},
+		{"ben", "select inferno", selectI, "inferno", -1, 0},
+		{"ben", "next", firstI, "inferno", 0, 0},
+		{"ada", "select inferno", selectI, "inferno", -1, 0},
+		{"ada", "next", firstI, "inferno", 0, 0},
+		{"ben", "next", nextI, "inferno", 1, 0},
+		{"ada", "select nostromo", halfN, "nostromo", 0, 6},
+		{"ada", "undo", nextN, "nostromo", 1, 0},
+		{"ben", "restart", firstI, "inferno", 0, 0},
+		{"ben", "undo", nextI, "inferno", 1, 0},
+		{"ada", "select inferno", firstI, "inferno", 0, 0},
+		{"ben", "select nostromo", firstN, "nostromo", 0, 0},
+	}
+	positions := map[string]map[string]Position{"ada": {}, "ben": {}}
+	current := map[string]string{}
+	for i, s := range steps {
+		l, err := loadLibrary(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if reply, err := l.jog(s.who, s.cmd); err != nil || reply != s.reply {
+			t.Fatalf("turn %d %q: %q, %v", i, s.cmd, reply, err)
+		}
+		positions[s.who][s.book] = Position{s.index, s.offset}
+		current[s.who] = s.book
+		for who, books := range positions {
+			r, err := l.read(who)
+			if err != nil || r.Current != current[who] || len(r.Bookmarks) != len(books) {
+				t.Fatalf("turn %d reader %s: %+v %v", i, who, r, err)
+			}
+			for book, pos := range books {
+				if r.Bookmarks[book] == nil || r.Bookmarks[book].Position != pos {
+					t.Fatalf("turn %d changed %s/%s, want %+v", i, who, book, pos)
+				}
+			}
+		}
+	}
+}
