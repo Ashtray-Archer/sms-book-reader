@@ -1,8 +1,18 @@
 # SMS Book Reader
 
-Text a book number to open a passage. Send `0` to keep reading and `00` to reread it. You can stop over a word, look at Dante’s Italian, and come back to the same place. The shelf has Conrad’s *Nostromo*, Carroll’s *Alice’s Adventures in Wonderland*, and Aranda y Sanjuán’s Spanish *Infierno*.
+Text `#` for the opening shelf. Send a number to open a book or return to the text you last saw there. Each edition remembers its own place.
 
-From a checkout with Go 1.23 or later, run `go run ./cmd/remote-reader` for a local conversation. The same reader accepts inbound HTTP messages. Carrier delivery is pending. [Reading by text and a sample conversation](REMOTE_READER.md)
+| Text | Reading |
+| --- | --- |
+| `1` | Conrad, *Nostromo*. Try `1 2 1` for part two, chapter one. |
+| `3` or `mi Dante` | Dante, *Infierno* in Aranda y Sanjuán’s Spanish |
+| `4` | Dante, *Inferno* in Longfellow’s English. Try `4 5` for canto V. |
+| `31` or `Holmes` | Doyle, “A Scandal in Bohemia” |
+| `32` or `Frost` | Frost, “The Death of the Hired Man” |
+
+Text `0` to continue, `00` to repeat, `000` to go back, or `WHERE` for your place. Text `?` for help or `#1` for the full catalog. If your phone has trouble joining long texts, send `1 SMS` for shorter replies. `NORMAL` restores whole passages.
+
+Run `go run ./cmd/remote-reader` with Go 1.23 or later for a local conversation. The server accepts signed Twilio requests. Handset delivery requires a configured number and public HTTPS callback. The service replies only to incoming requests. [Reading commands, editions and gateway setup](REMOTE_READER.md)
 
 ## Earlier mock jog
 

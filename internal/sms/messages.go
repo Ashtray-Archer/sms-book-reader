@@ -7,15 +7,17 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"unicode"
 )
 
 // Inbound is an already-authenticated/verified gateway message. A real adapter
 // must verify the provider signature, normalize From, and supply a stable ID.
 type Inbound struct {
-	ID   string `json:"id,omitempty"`
-	From string `json:"from"`
-	To   string `json:"to,omitempty"`
-	Body string `json:"body"`
+	ID         string `json:"id,omitempty"`
+	From       string `json:"from"`
+	To         string `json:"to,omitempty"`
+	Body       string `json:"body"`
+	CarrierSMS bool   `json:"-"` // A real SMS reply must fit the gateway’s message budget.
 }
 
 // Outbound is one logical response; a gateway decides encoding/segmentation.
@@ -48,14 +50,13 @@ func (d Dispatch) Handle(ctx context.Context, in Inbound) ([]Outbound, error) {
 	if body == "" {
 		return nil, errors.New("empty message")
 	}
-	name, rest, hasRest := strings.Cut(body, " ")
+	name, rest := body, ""
+	if at := strings.IndexFunc(body, unicode.IsSpace); at >= 0 {
+		name, rest = body[:at], strings.TrimSpace(body[at:])
+	}
 	name = strings.ToLower(strings.TrimSuffix(name, ":"))
 	if h := d.Services[name]; h != nil {
-		if hasRest {
-			in.Body = strings.TrimSpace(rest)
-		} else {
-			in.Body = ""
-		}
+		in.Body = rest
 		return h.Handle(ctx, in)
 	}
 	if d.Default == nil {

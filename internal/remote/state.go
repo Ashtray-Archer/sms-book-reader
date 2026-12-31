@@ -15,16 +15,21 @@ const maxReceipts = 32
 // Receipt lets a gateway retry the same inbound ID without advancing twice.
 // It is not an outbound carrier delivery receipt or a transactional outbox.
 type Receipt struct {
-	ID       string `json:"id"`
-	BodyHash string `json:"body_sha256"`
-	Reply    string `json:"reply"`
+	CarrierSMS bool   `json:"carrier_sms,omitempty"`
+	ID         string `json:"id"`
+	BodyHash   string `json:"body_sha256"`
+	Reply      string `json:"reply"`
 }
 
 type State struct {
-	Current   string              `json:"current,omitempty"`
-	Positions map[string]int      `json:"positions,omitempty"` // previous format, migrated when that book is opened
-	Bookmarks map[string]bookmark `json:"bookmarks,omitempty"`
-	Recent    []Receipt           `json:"recent,omitempty"`
+	carrierSMS    bool                // Set only for the current request.
+	SingleSegment bool                `json:"single_segment,omitempty"`
+	CarrierAside  *carrierPart        `json:"carrier_aside,omitempty"`
+	Current       string              `json:"current,omitempty"`
+	Positions     map[string]int      `json:"positions,omitempty"` // previous format, migrated when that book is opened
+	Bookmarks     map[string]bookmark `json:"bookmarks,omitempty"`
+	Topic         *wordTopic          `json:"word_topic,omitempty"`
+	Recent        []Receipt           `json:"recent,omitempty"`
 }
 
 // The range identifies the words the sender actually saw, including any
@@ -35,9 +40,29 @@ type span struct {
 }
 
 type bookmark struct {
-	Source string `json:"source"`
-	Page   span   `json:"page"`
-	Trail  []span `json:"trail,omitempty"`
+	Carrier *carrierPart  `json:"carrier,omitempty"` // migrated from the original multipart reader
+	Source  string        `json:"source"`
+	Page    span          `json:"page"`
+	Through int           `json:"through,omitempty"`
+	Trail   []readingPage `json:"trail,omitempty"`
+	Ahead   []readingPage `json:"ahead,omitempty"`
+	Preview *span         `json:"preview,omitempty"` // a cited lookup, separate from the reading place
+}
+
+// Only the displayed bytes form a page. Through, when present, is the end
+// of its longer sentence, stanza or requested range. Old {start,end} entries
+// decode as complete pages. History stores offsets, never whole text copies.
+type readingPage struct {
+	span
+	Through int `json:"through,omitempty"`
+}
+
+func (m bookmark) position() readingPage {
+	return readingPage{m.Page, m.Through}
+}
+
+func (m *bookmark) setPosition(page readingPage) {
+	m.Page, m.Through = page.span, page.Through
 }
 
 type Store struct {

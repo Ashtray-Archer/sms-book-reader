@@ -23,7 +23,7 @@ func TestDispatchAndSenderBoundary(t *testing.T) {
 		return []Outbound{{To: in.From, Body: "weather:" + in.Body}}, nil
 	})
 	d := Dispatch{Default: book, Services: map[string]Handler{"weather": weather, "book": book}}
-	for input, want := range map[string]string{"continue": "book:continue", "book read alice": "book:read alice", "weather Detroit": "weather:Detroit"} {
+	for input, want := range map[string]string{"continue": "book:continue", "book read alice": "book:read alice", "weather Detroit": "weather:Detroit", "BOOK:\n4 5": "book:4 5"} {
 		out, err := d.Handle(context.Background(), Inbound{From: "ada", Body: input})
 		if err != nil || len(out) != 1 || out[0].Body != want {
 			t.Fatalf("%q: %+v %v", input, out, err)

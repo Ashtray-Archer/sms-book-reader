@@ -24,19 +24,66 @@ type Texts struct {
 	Client   *http.Client
 	CacheDir string
 	mu       sync.Mutex
-	loaded   map[string]*document
+	editions map[string]*editionLoad
+}
+
+// Closing done publishes the result. Successful editions stay in the map;
+// a failed fetch can be retried by the next request.
+type editionLoad struct {
+	done      chan struct{}
+	doc       *document
+	err       error
+	cancelled bool
 }
 
 func (t *Texts) load(ctx context.Context, b *Book) (*document, error) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if t.loaded == nil {
-		t.loaded = make(map[string]*document)
-	}
 	key := b.ID + "-" + b.SourceBlob
-	if doc := t.loaded[key]; doc != nil {
-		return doc, nil
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		t.mu.Lock()
+		if existing := t.editions[key]; existing != nil {
+			t.mu.Unlock()
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-existing.done:
+				if existing.cancelled {
+					// The original caller left. A still-interested reader
+					// can finish loading with its own request context.
+					continue
+				}
+				return existing.doc, existing.err
+			}
+		}
+		if t.editions == nil {
+			t.editions = make(map[string]*editionLoad)
+		}
+		load := &editionLoad{done: make(chan struct{})}
+		t.editions[key] = load
+		t.mu.Unlock()
+
+		load.doc, load.err = t.readEdition(ctx, b, key)
+		t.mu.Lock()
+		if load.err != nil {
+			load.cancelled = ctx.Err() != nil
+			delete(t.editions, key)
+		}
+		close(load.done)
+		t.mu.Unlock()
+		return load.doc, load.err
 	}
+}
+
+// CacheBook verifies the source and parses it using the same path as a reading
+// turn. It needs no reader identity and creates no bookmark.
+func (t *Texts) CacheBook(ctx context.Context, book *Book) error {
+	_, err := t.load(ctx, book)
+	return err
+}
+
+func (t *Texts) readEdition(ctx context.Context, b *Book, key string) (*document, error) {
 	path := filepath.Join(t.CacheDir, "books", key+".txt")
 	raw, err := os.ReadFile(path)
 	fetched := err != nil || !verifyBlob(raw, b.SourceBlob)
@@ -74,7 +121,6 @@ func (t *Texts) load(ctx context.Context, b *Book) (*document, error) {
 			return nil, fmt.Errorf("caching book: %w", err)
 		}
 	}
-	t.loaded[key] = doc
 	return doc, nil
 }
 
